@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OWT 单样本生成回放</title>
+<title>OWT generation replay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
@@ -55,6 +55,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:28px}
 .fig{position:relative;height:170px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 20px;flex-wrap:wrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px}
 .legend span.k{display:inline-block;min-width:26px;padding:0 4px;border-radius:3px;margin-right:4px;color:var(--ink)}
 .ramp{display:inline-block;width:90px;height:12px;border-radius:2px;vertical-align:middle;background:linear-gradient(90deg,var(--deep),var(--mint))}
@@ -83,16 +84,19 @@ code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3p
 </head>
 <body>
 <header class="band" style="padding-bottom:8px">
-  <h1>OWT 单条样本是怎样一步步生成的</h1>
-  <p class="find" id="find">正在读取采样轨迹…</p>
+  <div class="head">
+    <h1 data-tx="h1">How one OWT sample is generated, step by step</h1>
+    <div class="seg" id="lang" role="group" aria-label="Language"><button data-l="zh" aria-pressed="false" lang="zh">中文</button><button data-l="en" aria-pressed="true" lang="en">English</button></div>
+  </div>
+  <p class="find" id="find" data-tx="loading">Loading the sampling trace…</p>
   <p class="sub" id="meta"></p>
   <div class="bar">
-    <div class="seg" id="traces" role="group" aria-label="采样器"></div>
-    <div class="seg" id="Ts" role="group" aria-label="步数 T"><button data-t="64" aria-pressed="false">T = 64</button><button data-t="512" aria-pressed="true">T = 512</button></div>
-    <div class="seg" id="modes" role="group" aria-label="视图">
-      <button id="m-ev" data-m="ev" aria-pressed="true">证据 N 的领先 token</button>
-      <button id="m-x0" data-m="x0" aria-pressed="false">模型预测 x̂₀</button>
-      <button id="m-ord" data-m="ord" aria-pressed="false">定稿时间</button>
+    <div class="seg" id="traces" role="group" data-ax="a_sampler"></div>
+    <div class="seg" id="Ts" role="group" data-ax="a_T"><button data-t="64" aria-pressed="false">T = 64</button><button data-t="512" aria-pressed="true">T = 512</button></div>
+    <div class="seg" id="modes" role="group" data-ax="a_view">
+      <button id="m-ev" data-m="ev" aria-pressed="true" data-tx="m_ev"></button>
+      <button id="m-x0" data-m="x0" aria-pressed="false" data-tx="m_x0"></button>
+      <button id="m-ord" data-m="ord" aria-pressed="false" data-tx="m_ord"></button>
     </div>
   </div>
   <div class="legend" id="legend"></div>
@@ -100,7 +104,7 @@ code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3p
 <main class="band grid" style="padding-top:8px">
   <section>
     <div class="galley" id="galley" aria-live="off"></div>
-    <p class="note">点任意 token 看这个位置的投票历史和后验。键盘：空格播放/暂停，← → 单步。</p>
+    <p class="note" data-tx="note_galley"></p>
   </section>
   <aside class="side">
     <div>
@@ -108,20 +112,20 @@ code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3p
       <div class="note" id="stepsub"></div>
     </div>
     <div class="ctl">
-      <button id="first" aria-label="回到开头">⏮</button>
-      <button id="prev" aria-label="上一步">‹</button>
-      <button id="play" class="play">播放</button>
-      <button id="next" aria-label="下一步">›</button>
-      <button id="last" aria-label="跳到最终解码">⏭</button>
-      <div class="seg" id="speed" role="group" aria-label="播放速度"><button data-fps="2" aria-pressed="false">2 步/秒</button><button data-fps="8" aria-pressed="true">8</button><button data-fps="30" aria-pressed="false">30</button></div>
+      <button id="first" data-ax="a_first">⏮</button>
+      <button id="prev" data-ax="a_prev">‹</button>
+      <button id="play" class="play">Play</button>
+      <button id="next" data-ax="a_next">›</button>
+      <button id="last" data-ax="a_last">⏭</button>
+      <div class="seg" id="speed" role="group" data-ax="a_speed"><button data-fps="2" aria-pressed="false" data-tx="speed2"></button><button data-fps="8" aria-pressed="true">8</button><button data-fps="30" aria-pressed="false">30</button></div>
     </div>
-    <input type="range" id="slider" min="0" max="1" value="0" aria-label="步数">
+    <input type="range" id="slider" min="0" max="1" value="0" data-ax="a_slider">
     <dl class="stats" id="stats"></dl>
     <div>
-      <div class="fig" id="fig"><svg id="chart" role="img" aria-label="每步揭示与换字数"></svg></div>
-      <p class="note">上：有票位置占比。下：每步新揭示（薄荷绿）与换字（黑）位置数，T 大时一根柱子合并相邻几步（左上角数字是纵轴最大值）。点图跳到该步。</p>
+      <div class="fig" id="fig"><svg id="chart" role="img" data-ax="a_chart"></svg></div>
+      <p class="note" data-tx="note_chart"></p>
     </div>
-    <div class="detail" id="detail"><h2>未选中位置</h2><p class="note">在左边点一个 token。</p></div>
+    <div class="detail" id="detail"></div>
   </aside>
 </main>
 <script>
@@ -130,6 +134,57 @@ const TRACES=[
   {k:'ped_k1e-6',label:'PED κ=1e-6'},
   {k:'ped_k1e-6_reset0.04',label:'PED + reset σ=0.04'},
   {k:'mdlm',label:'MDLM'}];
+const S={
+zh:{title:'OWT 单样本生成回放',h1:'OWT 单条样本是怎样一步步生成的',loading:'正在读取采样轨迹…',
+  m_ev:'证据 N 的领先 token',m_x0:'模型预测 x̂₀',m_ord:'定稿时间',
+  note_galley:'点任意 token 看这个位置的投票历史和后验。键盘：空格播放/暂停，← → 单步。',
+  note_chart:'上：有票位置占比。下：每步新揭示（薄荷绿）与换字（黑）位置数，T 大时一根柱子合并相邻几步（左上角数字是纵轴最大值）。点图跳到该步。',
+  play:'播放',pause:'暂停',speed2:'2 步/秒',
+  a_sampler:'采样器',a_T:'步数 T',a_view:'视图',a_first:'回到开头',a_prev:'上一步',a_next:'下一步',a_last:'跳到最终解码',a_speed:'播放速度',a_slider:'步数',a_chart:'每步揭示与换字数',
+  none_h:'未选中位置',none_p:'在左边点一个 token。',sep:'，',
+  meta:(D,m,L)=>`${D.label}（${m.ckpt}），κ=${m.kappa}，τ 网格 T=${m.steps}，top-p ${m.top_p}${m.corrector?`，校正 ${m.corrector}`:''}，L=${L}，seed ${m.seed}（${m.device} 上单独采的一条，不是评测文件里的样本），Λ_max=${m.lam_max.toFixed(2)}`,
+  find_none:L=>`${L} 个位置都是一经揭开就不再改变：每个位置只在它第一次有票的那一步被决定。`,
+  find:(L,n,pct,nr,all,late,fc)=>`${L} 个位置里有 ${n} 个（${pct}）在途中显示过和最终不同的 token`+(nr?(nr===L?'，所有位置都被 reset 清零过':`，${nr} 个位置被 reset 清零过`):'')+`；领先 token 的 ${all} 次改变里 ${late} 次发生在最后四分之一的步数，最终解码又改写 ${fc} 个。`,
+  step:(f,K)=>`第 ${f} / ${K} 步`,decode:'最终解码',sub0:'Λ=0：所有位置都还没有票',
+  sub:(f,l,t)=>`已做 ${f} 步更新，Λ=${l}，τ=${t}`,subDec:p=>`从 m(N_K) 采 x（top-p ${p}）`,
+  stats:['有票位置','本步新揭示','本步换字','累计换字','平均后验熵','平均票数'],
+  perBar:b=>`每柱 ${b} 步`,decTick:'解码',
+  legend:{ev:`<span><span class="k t b">&nbsp;&nbsp;</span>还没有票</span><span><span class="k t n">new</span>本步第一次有票</span><span><span class="k t f">flip</span>本步领先 token 改变</span><span><span class="k t r">reset</span>本步被 reset 清零</span><span><span class="k t tie">tie</span>票数并列</span>`,
+    x0:`<span>每个位置显示后验 m 的 argmax，深浅 = 其概率</span><span><span class="k t chg">chg</span>与上一步预测不同</span>`,
+    ord:`<span>颜色 = 这个位置的最终 token 从第几步起不再变：<span class="ramp"></span> 早 → 晚</span><span><span class="k t r">dec</span>最终解码才定</span>`},
+  d_title:(i,t)=>`位置 ${i}：最终 ${t}`,d_settle:s=>`第 ${s} 步起不再变`,d_noVoteEnd:'到最后一步都没有票，最终解码时才出现',d_decOnly:'最终解码时才定（与 N_K 的领先 token 不同）',
+  d_sum:(K,tot,fin,k3,top)=>`；第 ${K} 步时共 ${tot} 票，其中 ${fin} 票投给最终 token。最终解码前后验 top-${k3}：${top}`,
+  d_c1:'票数随步数变化（reset 清零时掉回 0）',d_c2:k3=>`同一批 token 在后验 m 中的概率（只记了 top-${k3}，断开处表示不在 top-${k3} 里）`,
+  a_ps1:'该位置各 token 的票数',a_ps2:'该位置各 token 的后验概率',
+  d_hist:n=>`逐步投票记录（${n} 步有票）`,d_th:k3=>['步','Λ','本步投票','领先',`投票所依据的 m（top-${k3}）`],d_none:'这个位置在网格上没有收到票',
+  other:n=>`其他 ${n} 个`,tip_step:(f,l)=>`<b>第 ${f} 步</b>，Λ=${l}`,tip_v:(name,n)=>`${name}：${n} 票`,tip_m:(p,k3)=>`，m ${p==null?`不在 top-${k3}`:p}`,
+  loadT:(lab,n,tot)=>`正在读取 ${lab} 的轨迹：${n}${tot} MB`,failed:lab=>`${lab} 的轨迹读取失败。`,labT:(lab,T)=>`${lab}，T=${T}`},
+en:{title:'OWT generation replay',h1:'How one OWT sample is generated, step by step',loading:'Loading the sampling trace…',
+  m_ev:'Evidence leader (most votes in N)',m_x0:'Model prediction x̂₀',m_ord:'Settle time',
+  note_galley:'Click any token to see its vote history and posterior. Keyboard: space to play or pause, ← → to step.',
+  note_chart:'Top: share of positions with at least one vote. Bottom: positions revealed (mint) and positions whose leading token changed (black) at each step; for large T one bar sums neighbouring steps (the number at top left is the axis maximum). Click to jump to a step.',
+  play:'Play',pause:'Pause',speed2:'2 steps/s',
+  a_sampler:'Sampler',a_T:'Number of steps T',a_view:'View',a_first:'Back to the start',a_prev:'Previous step',a_next:'Next step',a_last:'Jump to final decoding',a_speed:'Playback speed',a_slider:'Step',a_chart:'Reveals and leader changes per step',
+  none_h:'No position selected',none_p:'Click a token on the left.',sep:', ',
+  meta:(D,m,L)=>`${D.label} (${m.ckpt}), κ=${m.kappa}, τ grid T=${m.steps}, top-p ${m.top_p}${m.corrector?`, corrector ${m.corrector}`:''}, L=${L}, seed ${m.seed} (a single sample drawn separately on ${m.device}, not one of the evaluation samples), Λ_max=${m.lam_max.toFixed(2)}`,
+  find_none:L=>`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`,
+  find:(L,n,pct,nr,all,late,fc)=>`${n} of the ${L} positions (${pct}) showed a token other than their final one at some point`+(nr?(nr===L?', and every position was cleared by reset at least once':`, and ${nr} positions were cleared by reset at least once`):'')+`. ${late} of the ${all} changes of leading token come in the last quarter of the steps, and final decoding changes ${fc} more.`,
+  step:(f,K)=>`Step ${f} / ${K}`,decode:'Final decoding',sub0:'Λ = 0: no position has a vote yet',
+  sub:(f,l,t)=>`After ${f} updates: Λ = ${l}, τ = ${t}`,subDec:p=>`x is sampled from m(N_K) (top-p ${p})`,
+  stats:['Positions with votes','Revealed this step','Leader changes this step','Leader changes so far','Mean posterior entropy','Mean votes per position'],
+  perBar:b=>`${b} steps per bar`,decTick:'decode',
+  legend:{ev:`<span><span class="k t b">&nbsp;&nbsp;</span>no votes yet</span><span><span class="k t n">new</span>first vote this step</span><span><span class="k t f">flip</span>leading token changed this step</span><span><span class="k t r">reset</span>cleared by reset this step</span><span><span class="k t tie">tie</span>tied vote counts</span>`,
+    x0:`<span>each position shows the argmax of the posterior m, shaded by its probability</span><span><span class="k t chg">chg</span>differs from the previous step's prediction</span>`,
+    ord:`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span><span><span class="k t r">dec</span>decided only at final decoding</span>`},
+  d_title:(i,t)=>`Position ${i}: final ${t}`,d_settle:s=>`Unchanged from step ${s} on`,d_noVoteEnd:'No votes until the last step; appears only at final decoding',d_decOnly:'Decided only at final decoding (differs from the leader of N_K)',
+  d_sum:(K,tot,fin,k3,top)=>`. At step ${K}: ${tot} ${tot===1?'vote':'votes'} in total, ${fin} for the final token. Posterior top ${k3} before final decoding: ${top}`,
+  d_c1:'Vote counts over the steps (drop to 0 when reset)',d_c2:k3=>`Probability of the same tokens under the posterior m (only the top ${k3} were recorded; gaps mean outside the top ${k3})`,
+  a_ps1:'Vote counts of each token at this position',a_ps2:'Posterior probability of each token at this position',
+  d_hist:n=>`Vote history (${n} ${n===1?'step':'steps'} with votes)`,d_th:k3=>['Step','Λ','Votes this step','Leader',`m the votes were drawn from (top ${k3})`],d_none:'This position received no votes on the grid',
+  other:n=>`${n} others`,tip_step:(f,l)=>`<b>Step ${f}</b>, Λ = ${l}`,tip_v:(name,n)=>`${name}: ${n} ${n===1?'vote':'votes'}`,tip_m:(p,k3)=>`, m ${p==null?`not in top ${k3}`:p}`,
+  loadT:(lab,n,tot)=>`Loading the ${lab} trace: ${n}${tot} MB`,failed:lab=>`Could not load the ${lab} trace.`,labT:(lab,T)=>`${lab}, T=${T}`}};
+let lang=(location.hash==='#en'||location.hash==='#zh')?location.hash.slice(1):((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en');
+const tr=()=>S[lang];
 const fileOf=(j,T)=>`${TRACES[j].k}_T${T}_topp0.9_s0.json`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -188,16 +243,16 @@ function setup(){
   g.innerHTML=d.x.map((t,i)=>`<span class="t" data-i="${i}"></span>${d.vocab[t].includes('\n')?'<br>':''}`).join('');
   spans=[...g.querySelectorAll('.t')];
   $('slider').max=D.F-1;
-  const m=d.meta,corr=m.corrector?`，校正 ${m.corrector}`:'';
-  $('meta').textContent=`${D.label}（${m.ckpt}），κ=${m.kappa}，τ 网格 T=${m.steps}，top-p ${m.top_p}${corr}，L=${L}，seed ${m.seed}（${m.device} 上单独采的一条，不是评测文件里的样本），Λ_max=${m.lam_max.toFixed(2)}`;
-  const pct=x=>(100*x/L).toFixed(1)+'%';
-  const late=D.flips.slice(Math.floor(0.75*D.K)+1,D.K+1).reduce((a,b)=>a+b,0),allF=D.flips.slice(1,D.K+1).reduce((a,b)=>a+b,0);
-  $('find').textContent=D.nDiff===0
-    ?`${L} 个位置都是一经揭开就不再改变：每个位置只在它第一次有票的那一步被决定。`
-    :`${L} 个位置里有 ${D.nDiff} 个（${pct(D.nDiff)}）在途中显示过和最终不同的 token`+(D.nReset?`，${D.nReset} 个位置被 reset 清零过`:'')+`；领先 token 的 ${allF} 次改变里 ${late} 次发生在最后四分之一的步数，最终解码又改写 ${D.finalChg} 个。`;
-  frame=0;sel=-1;pdraw=pcur=null;$('detail').innerHTML='<h2>未选中位置</h2><p class="note">在左边点一个 token。</p>';
+  frame=0;sel=-1;pdraw=pcur=null;texts();noDetail();
   render();drawChart();
 }
+function texts(){
+  const {d,L}=D,m=d.meta,pct=x=>(100*x/L).toFixed(1)+'%';
+  $('meta').textContent=tr().meta(D,m,L);
+  const late=D.flips.slice(Math.floor(0.75*D.K)+1,D.K+1).reduce((a,b)=>a+b,0),allF=D.flips.slice(1,D.K+1).reduce((a,b)=>a+b,0);
+  $('find').textContent=D.nDiff===0?tr().find_none(L):tr().find(L,D.nDiff,pct(D.nDiff),D.nReset,allF,late,D.finalChg);
+}
+function noDetail(){$('detail').innerHTML=`<h2>${esc(tr().none_h)}</h2><p class="note">${esc(tr().none_p)}</p>`}
 
 function tokStr(t){return t>=0?D.d.vocab[t]:''}
 function render(){
@@ -227,11 +282,11 @@ function render(){
   }
   const lam=d.lam,tau=d.tau;
   $('slider').value=f;
-  $('stepbig').textContent=f<=K?`第 ${f} / ${K} 步`:'最终解码';
-  $('stepsub').textContent=f===0?'Λ=0：所有位置都还没有票':f<=K?`已做 ${f} 步更新，Λ=${lam[f].toFixed(3)}，τ=${tau[f].toFixed(3)}`:`从 m(N_K) 采 x（top-p ${d.meta.top_p}）`;
+  $('stepbig').textContent=f<=K?tr().step(f,K):tr().decode;
+  $('stepsub').textContent=f===0?tr().sub0:f<=K?tr().sub(f,lam[f].toFixed(3),tau[f].toFixed(3)):tr().subDec(d.meta.top_p);
   const L1=v=>(100*v/L).toFixed(1)+'%';
-  const st=[['有票位置',L1(D.voted[f])],['本步新揭示',D.reveals[f]],['本步换字',D.flips[f]],['累计换字',D.flips.slice(0,f+1).reduce((a,b)=>a+b,0)],['平均后验熵',D.ent[f].toFixed(3)+' nat'],['平均票数',(D.nv.slice(base,base+L).reduce((a,b)=>a+b,0)/L).toFixed(2)]];
-  $('stats').innerHTML=st.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('');
+  const sl=tr().stats,st=[[sl[0],L1(D.voted[f])],[sl[1],D.reveals[f]],[sl[2],D.flips[f]],[sl[3],D.flips.slice(0,f+1).reduce((a,b)=>a+b,0)],[sl[4],D.ent[f].toFixed(3)+' nat'],[sl[5],(D.nv.slice(base,base+L).reduce((a,b)=>a+b,0)/L).toFixed(2)]];
+  $('stats').innerHTML=st.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
   drawCursor();
   if(sel>=0&&pcur)pcur();
 }
@@ -253,9 +308,9 @@ function drawChart(){
     out+=`<rect x="${(c-bw).toFixed(1)}" y="${yb(r).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2+h2-yb(r)).toFixed(1)}" fill="var(--mint)" stroke="var(--deep)" stroke-width=".5"/>`;
     out+=`<rect x="${c.toFixed(1)}" y="${yb(fl).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2+h2-yb(fl)).toFixed(1)}" fill="var(--ink)"/>`;
   }
-  out+=`<line x1="${ml}" x2="${W-mr}" y1="${y2+h2}" y2="${y2+h2}" stroke="var(--rule)"/><text x="${ml-6}" y="${y2+10}" text-anchor="end">${mx}</text>`+(bs>1?`<text x="${ml+4}" y="${y2+10}">每柱 ${bs} 步</text>`:'');
+  out+=`<line x1="${ml}" x2="${W-mr}" y1="${y2+h2}" y2="${y2+h2}" stroke="var(--rule)"/><text x="${ml-6}" y="${y2+10}" text-anchor="end">${mx}</text>`+(bs>1?`<text x="${ml+4}" y="${y2+10}">${esc(tr().perBar(bs))}</text>`:'');
   const ticks=W<520?[0,F-1]:[0,Math.round((F-1)/4),Math.round((F-1)/2),Math.round(3*(F-1)/4),F-1];
-  out+=ticks.map(k=>`<text x="${x(k)}" y="${H-2}" text-anchor="middle">${k===F-1?'解码':k}</text>`).join('');
+  out+=ticks.map(k=>`<text x="${x(k)}" y="${H-2}" text-anchor="middle">${k===F-1?esc(tr().decTick):k}</text>`).join('');
   out+=`<line id="cur" y1="${top}" y2="${y2+h2}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
   s.innerHTML=out;drawCursor();
 }
@@ -264,7 +319,7 @@ function drawCursor(){const c=document.getElementById('cur');if(c&&chartX){c.set
 let pdraw=null,pcur=null;
 function detail(i){
   const {d,K,L,k3,lead,perPos,settle,post}=D,lam=d.lam,v=t=>`<code>${esc(vis(tokStr(t)))}</code>`;
-  const top=k=>{const P=post(k);let s=[];for(let j=0;j<k3;j++)s.push(`${v(P.top_tok[i*k3+j])} ${P.top_p[i*k3+j].toFixed(2)}`);return s.join('，')};
+  const top=k=>{const P=post(k);let s=[];for(let j=0;j<k3;j++)s.push(`${v(P.top_tok[i*k3+j])} ${P.top_p[i*k3+j].toFixed(2)}`);return s.join(tr().sep)};
   const ev=perPos[i],order=[],cur=new Map(),ser=new Map();
   for(const [,t] of ev)if(!order.includes(t))order.push(t);
   for(const t of order)ser.set(t,new Int16Array(K+1));
@@ -272,20 +327,21 @@ function detail(i){
   const fin=d.x[i],shown=[fin,...order.filter(t=>t!==fin)].slice(0,4),rest=order.filter(t=>!shown.includes(t));
   const cols=['var(--s1)','var(--s2)','var(--s3)','var(--s4)'];
   const lines=shown.map((t,j)=>({t,name:vis(tokStr(t)),col:cols[j],cnt:ser.get(t)||new Int16Array(K+1)}));
-  if(rest.length){const o=new Int16Array(K+1);for(const t of rest){const a=ser.get(t);for(let f=0;f<=K;f++)o[f]+=a[f]}lines.push({t:-1,name:`其他 ${rest.length} 个`,col:'var(--mute)',cnt:o,other:true})}
+  if(rest.length){const o=new Int16Array(K+1);for(const t of rest){const a=ser.get(t);for(let f=0;f<=K;f++)o[f]+=a[f]}lines.push({t:-1,name:tr().other(rest.length),col:'var(--mute)',cnt:o,other:true})}
   for(const l of lines){l.p=new Array(K+1).fill(null);if(l.other)continue;for(let f=0;f<=K;f++){const P=post(f);for(let j=0;j<k3;j++)if(P.top_tok[i*k3+j]===l.t){l.p[f]=P.top_p[i*k3+j];break}}}
   const rows=ev.reduce((acc,[k,t,c])=>{(acc[k]=acc[k]||[]).push(`${c>0?'+':''}${c}×${v(t)}`);return acc},{});
   const ks=Object.keys(rows).map(Number).sort((a,b)=>a-b);
   const body=ks.map(k=>`<tr><td class="num">${k+1}</td><td class="num">${lam[k].toFixed(2)}→${lam[k+1].toFixed(2)}</td><td>${rows[k].join(' ')}</td><td>${v(lead[(k+1)*L+i])}</td><td>${top(k)}</td></tr>`).join('');
-  const st=settle[i],stTxt=st<=K?`第 ${st} 步起不再变`:lead[K*L+i]<0?'到最后一步都没有票，最终解码时才出现':'最终解码时才定（与 N_K 的领先 token 不同）';
+  const st=settle[i],stTxt=st<=K?tr().d_settle(st):lead[K*L+i]<0?tr().d_noVoteEnd:tr().d_decOnly;
   const tot=lines.reduce((a,l)=>a+l.cnt[K],0),finN=lines[0].cnt[K];
   const sw=l=>`<i style="background:${l.col}"${l.other?' class="dash"':''}></i>`;
-  $('detail').innerHTML=`<h2>位置 ${i}：最终 ${v(fin)}</h2><p>${stTxt}；第 ${K} 步时共 ${tot} 票，其中 ${finN} 票投给最终 token。最终解码前后验 top-${k3}：${top(K)}</p>
+  const th=tr().d_th(k3);
+  $('detail').innerHTML=`<h2>${tr().d_title(i,v(fin))}</h2><p>${esc(stTxt)}${tr().d_sum(K,tot,finN,k3,top(K))}</p>
   <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):v(l.t)}</span>`).join('')}</div>
-  <p class="pt">票数随步数变化（reset 清零时掉回 0）</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="该位置各 token 的票数"></svg></div>
-  <p class="pt">同一批 token 在后验 m 中的概率（只记了 top-${k3}，断开处表示不在 top-${k3} 里）</p><div class="pfig small" id="pf2"><svg id="ps2" role="img" aria-label="该位置各 token 的后验概率"></svg></div>
+  <p class="pt">${esc(tr().d_c1)}</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="${esc(tr().a_ps1)}"></svg></div>
+  <p class="pt">${esc(tr().d_c2(k3))}</p><div class="pfig small" id="pf2"><svg id="ps2" role="img" aria-label="${esc(tr().a_ps2)}"></svg></div>
   <div class="ptip" id="ptip" hidden></div>
-  <details><summary>逐步投票记录（${ks.length} 步有票）</summary><div class="scroll"><table class="hist"><thead><tr><th>步</th><th>Λ</th><th>本步投票</th><th>领先</th><th>投票所依据的 m（top-${k3}）</th></tr></thead><tbody>${body||'<tr><td colspan="5">这个位置在网格上没有收到票</td></tr>'}</tbody></table></div></details>`;
+  <details><summary>${esc(tr().d_hist(ks.length))}</summary><div class="scroll"><table class="hist"><thead><tr>${th.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="5">${esc(tr().d_none)}</td></tr>`}</tbody></table></div></details>`;
   let X=null;
   pdraw=()=>{
     const s1=$('ps1'),s2=$('ps2');if(!s1||!s2)return;
@@ -318,7 +374,7 @@ function detail(i){
     const svg=$(id);
     svg.addEventListener('pointermove',e=>{if(!X)return;const f=fAt(svg,e),xx=X(f+0.5),tip=$('ptip'),box=$('detail').getBoundingClientRect();
       for(const h of $('detail').querySelectorAll('.ph')){h.setAttribute('x1',xx);h.setAttribute('x2',xx);h.setAttribute('visibility','visible')}
-      tip.innerHTML=`<b>第 ${f} 步</b>，Λ=${lam[f].toFixed(3)}<br>`+lines.map(l=>`${sw(l)}${esc(l.name)}：${l.cnt[f]} 票`+(l.other?'':`，m ${l.p[f]==null?`不在 top-${k3}`:l.p[f].toFixed(3)}`)).join('<br>');
+      tip.innerHTML=tr().tip_step(f,lam[f].toFixed(3))+'<br>'+lines.map(l=>sw(l)+tr().tip_v(esc(l.name),l.cnt[f])+(l.other?'':tr().tip_m(l.p[f]==null?null:l.p[f].toFixed(3),k3))).join('<br>');
       tip.hidden=false;const tx=e.clientX-box.left+12,ty=e.clientY-box.top+12;tip.style.left=Math.min(tx,box.width-tip.offsetWidth-8)+'px';tip.style.top=ty+'px'});
     svg.addEventListener('pointerleave',()=>{$('ptip').hidden=true;for(const h of $('detail').querySelectorAll('.ph'))h.setAttribute('visibility','hidden')});
     svg.addEventListener('click',e=>{stop();setFrame(fAt(svg,e))});
@@ -327,34 +383,29 @@ function detail(i){
 }
 
 function setFrame(f){frame=Math.max(0,Math.min(D.F-1,f));render()}
-function stop(){clearInterval(timer);timer=null;$('play').textContent='播放'}
-function play(){if(timer)return stop();if(frame>=D.F-1)frame=0;$('play').textContent='暂停';timer=setInterval(()=>{if(frame>=D.F-1)return stop();setFrame(frame+1)},Math.round(1000/fps))}
+function stop(){clearInterval(timer);timer=null;$('play').textContent=tr().play}
+function play(){if(timer)return stop();if(frame>=D.F-1)frame=0;$('play').textContent=tr().pause;timer=setInterval(()=>{if(frame>=D.F-1)return stop();setFrame(frame+1)},Math.round(1000/fps))}
 
-function legend(){
-  const L={ev:`<span><span class="k t b">&nbsp;&nbsp;</span>还没有票</span><span><span class="k t n">new</span>本步第一次有票</span><span><span class="k t f">flip</span>本步领先 token 改变</span><span><span class="k t r">reset</span>本步被 reset 清零</span><span><span class="k t tie">tie</span>票数并列</span>`,
-    x0:`<span>每个位置显示后验 m 的 argmax，深浅 = 其概率</span><span><span class="k t chg">chg</span>与上一步预测不同</span>`,
-    ord:`<span>颜色 = 这个位置的最终 token 从第几步起不再变：<span class="ramp"></span> 早 → 晚</span><span><span class="k t r">dec</span>最终解码才定</span>`};
-  $('legend').innerHTML=L[mode];
-}
+function legend(){$('legend').innerHTML=tr().legend[mode]}
 
 async function getJSON(url,label,my){
   const r=await fetch(url);if(!r.ok)throw new Error(r.status);
   if(!r.body||!r.body.getReader)return r.json();
   const total=+r.headers.get('Content-Length')||0,rd=r.body.getReader(),chunks=[];let n=0;
   for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);n+=value.length;
-    if(my===ticket)$('find').textContent=`正在读取 ${label} 的轨迹：${(n/1e6).toFixed(1)}${total?' / '+(total/1e6).toFixed(1):''} MB`}
+    if(my===ticket)$('find').textContent=tr().loadT(label,(n/1e6).toFixed(1),total?' / '+(total/1e6).toFixed(1):'')}
   const buf=new Uint8Array(n);let o=0;for(const c of chunks){buf.set(c,o);o+=c.length}
   return JSON.parse(new TextDecoder().decode(buf));
 }
 async function load(j,T){
-  stop();si=j;curT=T;const my=++ticket,f=fileOf(j,T),label=`${TRACES[j].label}，T=${T}`;
+  stop();si=j;curT=T;const my=++ticket,f=fileOf(j,T),label=tr().labT(TRACES[j].label,T);
   [...$('traces').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===j));
   [...$('Ts').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.t===T));
   try{if(!cache[f])cache[f]=build(await getJSON(f,label,my))}catch(e){if(my===ticket)fail();return}
   if(my!==ticket)return;
   D=cache[f];D.label=TRACES[j].label;setup();
 }
-const fail=()=>{$('find').textContent=`${TRACES[si].label}，T=${curT} 的轨迹读取失败。`};
+const fail=()=>{$('find').textContent=tr().failed(tr().labT(TRACES[si].label,curT))};
 
 $('traces').innerHTML=TRACES.map((t,j)=>`<button data-j="${j}" aria-pressed="false">${esc(t.label)}</button>`).join('');
 $('traces').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(+b.dataset.j,curT).catch(fail)});
@@ -370,7 +421,17 @@ $('chart').addEventListener('click',e=>{if(!chartX)return;const r=$('chart').get
 document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
 const ro=new ResizeObserver(()=>drawChart());ro.observe($('fig'));
 const pro=new ResizeObserver(()=>{if(pdraw)pdraw()});pro.observe($('detail'));
-legend();
+function applyLang(){
+  document.documentElement.lang=lang;document.title=tr().title;
+  for(const el of document.querySelectorAll('[data-tx]'))el.textContent=tr()[el.dataset.tx];
+  for(const el of document.querySelectorAll('[data-ax]'))el.setAttribute('aria-label',tr()[el.dataset.ax]);
+  [...$('lang').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lang));
+  $('play').textContent=timer?tr().pause:tr().play;legend();
+  if(D){texts();render();drawChart();if(sel>=0)detail(sel);else noDetail()}else noDetail();
+}
+$('lang').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.l===lang)return;lang=b.dataset.l;try{history.replaceState(null,'','#'+lang)}catch(_){}applyLang()});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if((h==='en'||h==='zh')&&h!==lang){lang=h;applyLang()}});
+applyLang();
 load(0,512).catch(fail);
 }
 </script>
