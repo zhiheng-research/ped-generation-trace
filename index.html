@@ -133,7 +133,9 @@ const TRACES=[
 const TX={
   play:'Play',pause:'Pause',
   none_h:'No position selected',none_p:'Click a token on the left.',sep:', ',
-  meta:(D,m,L)=>`${D.label} (${m.ckpt}), κ=${m.kappa}, τ grid T=${m.steps}, top-p ${m.top_p}${m.corrector?`, corrector ${m.corrector}`:''}, L=${L}, seed ${m.seed} (a single sample drawn separately on ${m.device}, not one of the evaluation samples), Λ_max=${m.lam_max.toFixed(2)}`,
+  meta:(D,m,L)=>`${D.label} (${m.ckpt}), κ=${m.kappa>0&&m.kappa<1e-3?m.kappa.toExponential().replace(/\.?0*e/,'e').replace('e-','e-'):m.kappa}, τ grid T=${m.steps}, top-p ${m.top_p}${m.corrector?`, corrector ${m.corrector}`:''}, L=${L}, Λ_max=${m.lam_max.toFixed(2)}. `+(m.selection
+    ?`Picked for readability, not at random: from ${m.selection.pool} samples drawn on GPU, the lowest-perplexity ones (GPT-2 Large, among those with unigram entropy ≥ ${m.selection.ent_min.toFixed(1)}) were read and this one was chosen as a single coherent document. Its perplexity is ${m.selection.ppl.toFixed(1)}`+(m.selection.rank_by_ppl?` (${ord(m.selection.rank_by_ppl)} lowest`+(m.selection.pool_ppl_median?`; median of the ${m.selection.pool}: ${m.selection.pool_ppl_median.toFixed(1)}`:'')+')':'')+`, entropy ${m.selection.entropy.toFixed(2)}. Not one of the evaluation samples.`
+    :`A single random sample (seed ${m.seed}, drawn on ${m.device}), not one of the evaluation samples.`),
   find_none:L=>`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`,
   find:(L,n,pct,nr,all,late,fc)=>`${n} of the ${L} positions (${pct}) showed a token other than their final one at some point`+(nr?(nr===L?', and every position was cleared by reset at least once':`, and ${nr} positions were cleared by reset at least once`):'')+`. ${late} of the ${all} changes of leading token come in the last quarter of the steps, and final decoding changes ${fc} more.`,
   step:(f,K)=>`Step ${f} / ${K}`,decode:'Final decoding',sub0:'Λ = 0: no position has a vote yet',
@@ -152,6 +154,7 @@ const TX={
   other:n=>`${n} others`,tip_step:(f,l)=>`<b>Step ${f}</b>, Λ = ${l}`,tip_v:(name,n)=>`${name}: ${n} ${n===1?'vote':'votes'}`,tip_m:(p,k3)=>`, m ${p==null?`not in top ${k3}`:p}`,
   loadT:(lab,n,tot)=>`Loading the ${lab} trace: ${n}${tot} MB`,failed:lab=>`Could not load the ${lab} trace.`,labT:(lab,T)=>`${lab}, T=${T}`};
 const tr=()=>TX;
+const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 const fileOf=(j,T)=>`${TRACES[j].k}_T${T}_topp0.9_s0.json`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

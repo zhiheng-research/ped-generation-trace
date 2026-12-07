@@ -15,7 +15,13 @@ Poisson Evidence Diffusion (PED), next to PED with a reset corrector and MDLM.
   probabilities over the steps, plus the full vote history.
 - **Samplers**: PED κ = 1e-6 (τ-leaping), PED κ = 1e-6 + reset σ = 0.04, and MDLM
   (the official `kuleshov-group/mdlm-owt` checkpoint). All use the τ grid, T ∈ {64, 512},
-  top-p 0.9, sequence length 1024, seed 0. Each trace is a single sample drawn on CPU.
+  top-p 0.9, sequence length 1024.
+- **Which samples**: the two PED traces at T = 512 were **picked for readability, not at random**. For each,
+  128 samples were drawn on GPU (κ = 1e-6, the same checkpoint for both), scored by GPT-2 Large perplexity
+  and unigram entropy, and the lowest-perplexity ones with entropy ≥ 5.0 were read; the one shown is a single
+  coherent document without invented quotes from real people. The page gives its perplexity, its rank and
+  the median of the 128. All other traces (T = 64, and MDLM) are single random samples drawn on CPU.
+  None of them is one of the samples used for the evaluation numbers.
 
 ## Files
 
