@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QM9 generation replay: in preparation</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400..600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--deep:light-dark(#0f5132,#b8f5d0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -13,7 +13,7 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
-h1{font:700 clamp(28px,3.4vw,42px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+h1{font:700 clamp(28px,3.4vw,42px)/1.05 Newsreader,Inter,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
 p{max-width:70ch;margin:0 0 8px;font-size:17px}
 a{color:inherit}
 a:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
@@ -22,6 +22,12 @@ a:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
 .crumbs a:hover{color:var(--ink);text-decoration:underline}
 .crumbs a.home{color:var(--ink);font-weight:600;margin-right:6px}
 .crumbs a[aria-current=page]{color:var(--ink);font-weight:600}
+/* type: Newsreader (OFL) for titles and text; Inter for controls, figures in tiles, tables, tooltips and chart ticks;
+   monospace for tokens. Newsreader sets smaller than Inter at the same size, so text sizes go up a step. */
+body{font-family:Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;font-size:17px;font-optical-sizing:auto}
+h1{font:500 clamp(30px,3.6vw,46px)/1.08 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;letter-spacing:-.01em}
+p{font-size:19px}
+.crumbs{font-family:Inter,system-ui,sans-serif}
 </style>
 </head>
 <body>

@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OWT generation replay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400..600&display=swap">
 <style>
 /* VOICE work: a lab notebook figure, dense and exact
    IDEA a typesetter's galley: every token slot is reserved at its final width and fills in as evidence arrives
    PICTURE the 1024-token page itself, recoloured per step; a strip chart of reveals and flips under it
    COLOUR white / black, one mint field (#b8f5d0) for "new this step", inverted ink for "changed its token"
-   TYPE Space Grotesk 700 for figures and title, Inter for the text
+   TYPE Newsreader for title and text, Inter for controls and figures in tiles
    LAYOUT laptop: galley left (2/3), step panel right; phone: title, galley, controls, chart, detail */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--rule:light-dark(#dcdedd,#2c2f2e);--blank:light-dark(#e4e6e5,#262928);--mint:light-dark(#b8f5d0,#1f6b47);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f6f7f6,#151716);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -19,7 +19,7 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,"PingFang SC","Noto Sans CJK SC",sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
-h1{font:700 clamp(28px,3.4vw,42px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+h1{font:700 clamp(28px,3.4vw,42px)/1.05 Newsreader,Inter,sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
 .find{margin:0;max-width:72ch;font-size:17px}
 .sub{color:var(--mute);font-size:14px;margin:6px 0 0}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
@@ -47,11 +47,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--deep);outline-o
 .ctl .seg button:last-child{border-right:0}
 .ctl .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 input[type=range]{width:100%;accent-color:var(--deep);height:28px}
-.big{font:700 clamp(30px,3vw,40px)/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.big{font:700 clamp(30px,3vw,40px)/1 Newsreader,sans-serif;font-variant-numeric:tabular-nums}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0}
 .stats div{border-top:1px solid var(--rule);padding-top:6px}
 .stats dt{color:var(--mute);font-size:13px}
-.stats dd{margin:0;font:600 19px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats dd{margin:0;font:600 19px Newsreader,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fig{position:relative;height:170px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
@@ -68,7 +68,7 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .pfig svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .ptip{position:absolute;z-index:2;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;font-size:13px;line-height:1.45;box-shadow:0 2px 8px rgb(0 0 0/.12);max-width:280px}
 details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
-.detail h2{font:700 20px "Space Grotesk",sans-serif;margin:0 0 6px}
+.detail h2{font:700 20px Newsreader,sans-serif;margin:0 0 6px}
 .detail p{margin:4px 0;font-size:14px}
 .hist{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .hist th,.hist td{text-align:left;padding:4px 6px;border-top:1px solid var(--rule);vertical-align:top}
@@ -85,6 +85,17 @@ code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3p
 .crumbs a.home{color:var(--ink);font-weight:600;margin-right:6px}
 .crumbs a[aria-current=page]{color:var(--ink);font-weight:600}
 a:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+/* type: Newsreader (OFL) for titles and text; Inter for controls, figures in tiles, tables, tooltips and chart ticks;
+   monospace for tokens. Newsreader sets smaller than Inter at the same size, so text sizes go up a step. */
+body{font-family:Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;font-size:17px;font-optical-sizing:auto}
+h1{font:500 clamp(30px,3.6vw,46px)/1.08 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;letter-spacing:-.01em}
+h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;letter-spacing:0}
+.find{font-size:19px}.sub{font-size:15px}.note{font-size:14px}.legend{font-size:14px}.pt{font-size:14px}.plg{font-size:14px}details summary{font-size:15px}.detail p{font-size:15px}
+.stats dt,.stats dd,.ptip,.hist,.crumbs,.seq .rl{font-family:Inter,system-ui,sans-serif}
+.stats dd{font-weight:600;font-size:18px}
+.big{font:500 clamp(30px,3vw,40px)/1 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;font-variant-numeric:lining-nums tabular-nums}
+.galley{font-size:16.5px}
+@media(max-width:600px){.galley{font-size:15px}}
 </style>
 </head>
 <body>
