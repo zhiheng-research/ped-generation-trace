@@ -247,7 +247,7 @@ function setup(){
   g.innerHTML=d.x.map((t,i)=>`<span class="t" data-i="${i}"></span>${d.vocab[t].includes('\n')?'<br>':''}`).join('');
   spans=[...g.querySelectorAll('.t')];
   $('slider').max=D.F-1;D.fdisp=joint(d.x);
-  frame=0;sel=-1;pdraw=pcur=null;texts();noDetail();
+  frame=D.F-1;sel=-1;pdraw=pcur=null;texts();noDetail();   // open on the final sample, as the protein page; Play starts from step 0
   render();drawChart();
 }
 function texts(){
