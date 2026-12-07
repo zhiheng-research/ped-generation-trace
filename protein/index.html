@@ -62,6 +62,7 @@ input[type=range]{width:100%;accent-color:var(--deep);height:28px;margin:0}
 .t.f{background:var(--ink)!important;color:var(--bg)}
 .t.r{outline:1.5px dashed var(--ink);outline-offset:-1px}
 .t.tie{text-decoration:underline dashed;text-underline-offset:3px}
+.hist .tiel{color:var(--mute);font-size:12px;white-space:nowrap}
 .t.chg{text-decoration:underline 3px var(--deep);text-underline-offset:3px}
 .t.sel{outline:2.5px solid var(--deep);outline-offset:1px}
 .kfig{position:relative;margin-top:6px}
@@ -523,7 +524,18 @@ function detail(i){
   const lines=shown.map(t=>({t,name:tname(t),col:colOf.get(t),cnt:tot[t]}));
   if(rest.length){const o=new Float32Array(K+1);for(const t of rest)for(let f=0;f<=K;f++)o[f]+=tot[t][f];lines.push({t:-1,name:`${rest.length} other${rest.length>1?'s':''}`,col:'var(--mute)',cnt:o,other:true})}
   for(const l of lines){l.p=new Array(K+1).fill(null);if(!l.other)for(let f=0;f<=K;f++)l.p[f]=pm(f,i,l.t)}
-  const st=settle[i],stTxt=st<=K?`Unchanged from step ${st} on.`:lead[K*L+i]<0?'No votes until the last step; decided only at final decoding.':'Decided only at final decoding (differs from the leader of N_K).';
+  // tied vote counts after frame f (model + background votes, as the leader in build())
+  const tieOf=f=>{let bc=0;for(let v=0;v<V;v++)if(tot[v][f]>bc)bc=tot[v][f];if(bc<=0)return null;
+    const ts=[];for(let v=0;v<V;v++)if(tot[v][f]===bc)ts.push(v);return ts.length>1?{bc,ts}:null};
+  const each=n=>`${n} ${n===1?'vote':'votes'} each`;
+  const tied=(ld,tt)=>{const o=[ld,...tt.ts.filter(t=>t!==ld)];return o.slice(0,4).map(tcode).join(' = ')+(o.length>4?` = ${o.length-4} more`:'')};
+  const leadCell=k=>{const ld=lead[(k+1)*L+i],tt=tieOf(k+1);if(ld<0)return '<span class="note">none</span>';
+    return tt?`${tied(ld,tt)} <span class="tiel">tie, ${each(tt.bc)}</span>`:tcode(ld)};
+  const ldK=lead[K*L+i],tE=tieOf(K),endS=tE&&ldK>=0?tied(ldK,tE):'';
+  const st=settle[i],stTxt=st<=K?`Unchanged from step ${st} on${endS?` (votes tied at the end: ${endS}, ${each(tE.bc)})`:''}.`
+    :ldK<0?'No votes until the last step; decided only at final decoding.'
+    :endS?`Decided only at final decoding: the votes ended tied (${endS}, ${each(tE.bc)}), and the final token ${tE.ts.includes(fin)?'was drawn from m(N_K)':'drawn from m(N_K) is not among them'}.`
+    :'Decided only at final decoding (differs from the leader of N_K).';
   const nS=sg.reduce((a,s)=>a+s[K],0),nB=bgv.reduce((a,s)=>a+s[K],0),nR=ev.filter(e=>e[3]===2).length;
   const topK=k=>[...Array(V).keys()].sort((a,b)=>pm(k,i,b)-pm(k,i,a)).slice(0,3).map(t=>`${tcode(t)} ${pm(k,i,t).toFixed(2)}`).join(', ');
   const fnm=fin<20?` (${FULL[fin]}, ${CLSN[CLS[fin]]})`:'';
@@ -532,17 +544,17 @@ function detail(i){
   const kinds=['model','background','reset'];
   const rows={};for(const [k,t,c,kind] of ev){(rows[k]=rows[k]||[]).push(kind===2?'<b>reset</b>':`+${c}×${tcode(t)}${kind===1?' <span class="note">bg</span>':''}`)}
   const ks=Object.keys(rows).map(Number).sort((a,b)=>a-b);
-  const body=ks.map(k=>`<tr><td class="num">${k+1}</td><td class="num">${lam[k].toFixed(2)}→${lam[k+1].toFixed(2)}</td><td>${rows[k].join(' ')}</td><td>${tcode(lead[(k+1)*L+i])}</td><td>${topK(k)}</td></tr>`).join('');
+  const body=ks.map(k=>`<tr><td class="num">${k+1}</td><td class="num">${lam[k].toFixed(2)}→${lam[k+1].toFixed(2)}</td><td>${rows[k].join(' ')}</td><td>${leadCell(k)}</td><td>${topK(k)}</td></tr>`).join('');
   const mdl=D.kap===0;
   $('detail').innerHTML=`<h2>Position ${i+1}: final ${tcode(fin)}${esc(fnm)}</h2>
-  <p>${esc(where[0].toUpperCase()+where.slice(1))}. ${esc(stTxt)} At step ${K}: ${nS+nB} ${nS+nB===1?'vote':'votes'} (${nS} drawn from the model's posterior${mdl?'':`, ${nB} κ background`})${nR?`, cleared by reset ${nR} ${nR===1?'time':'times'}`:''}. Posterior before final decoding: ${topK(K)}.</p>
+  <p>${esc(where[0].toUpperCase()+where.slice(1))}. ${stTxt} At step ${K}: ${nS+nB} ${nS+nB===1?'vote':'votes'} (${nS} drawn from the model's posterior${mdl?'':`, ${nB} κ background`})${nR?`, cleared by reset ${nR} ${nR===1?'time':'times'}`:''}. Posterior before final decoding: ${topK(K)}.</p>
   <p class="pt">${kap>0?'Ballot at the current step: votes in N for each of the 22 tokens (bottom part drawn from m, light top part κ background; the grey line is the background expected per token, κΛ), and the posterior m the next votes are drawn from':'Ballot at the current step: MDM reveals a position once, with a single vote that never changes; below, the posterior m it was drawn from'}</p>
   <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes and posterior for every token at this position"></svg></div>
   <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):tcode(l.t)}</span>`).join('')}${kap>0?'<span><i style="background:var(--mute);height:1px"></i>κΛ expected background per token</span>':''}</div>
   <p class="pt">Vote counts over the steps${nR?' (drop when reset)':''}</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="Vote counts of each token at this position over the steps"></svg></div>
   <p class="pt">Posterior m over all 22 tokens and every step (colour ∝ √m)</p><div class="pfig heat" id="pf2"><canvas id="pc2"></canvas><svg id="ps2" role="img" aria-label="Posterior of every token at this position over the steps"></svg></div>
   <div class="ptip" id="ptip" hidden></div>
-  <details><summary>Vote history (${ks.length} ${ks.length===1?'step':'steps'} with votes)</summary><div class="scroll"><table class="hist"><thead><tr><th>Step</th><th>Λ</th><th>Votes this step</th><th>Leader after</th><th>m the votes were drawn from (top 3)</th></tr></thead><tbody>${body||'<tr><td colspan="5">This position received no votes on the grid</td></tr>'}</tbody></table></div></details>`;
+  <details><summary>Vote history (${ks.length} ${ks.length===1?'step':'steps'} with votes)</summary><div class="scroll"><table class="hist"><thead><tr><th>Step</th><th>Λ</th><th>Votes this step</th><th>Leader after</th><th>m the votes were drawn from (top 3)</th></tr></thead><tbody>${body||'<tr><td colspan="5">This position received no votes on the grid</td></tr>'}</tbody></table></div>${ks.some(k=>tieOf(k+1))?'<p class="note">“=” marks tied vote counts. The sequence view keeps the earlier leader until one token pulls ahead; the final token is drawn from m(N_K), which can break a tie either way.</p>':''}</details>`;
   const tip=$('ptip'),showTip=(e,html)=>{const box=$('detail').getBoundingClientRect();tip.innerHTML=html;tip.hidden=false;
     tip.style.left=Math.max(4,Math.min(e.clientX-box.left+12,box.width-tip.offsetWidth-8))+'px';tip.style.top=(e.clientY-box.top+14)+'px'};
   let X=null,bal=null;

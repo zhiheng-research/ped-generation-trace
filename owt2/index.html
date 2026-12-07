@@ -37,6 +37,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--deep);outline-o
 .t.f{background:var(--ink);color:var(--bg)}
 .t.r{outline:1.5px dashed var(--ink);outline-offset:-1px}
 .t.tie{text-decoration:underline dashed;text-underline-offset:3px}
+.hist .tiel{color:var(--mute);font-size:12px;white-space:nowrap}
 .t.chg{text-decoration:underline 3px var(--deep);text-underline-offset:3px}
 .t.sel{outline:2px solid var(--deep);outline-offset:1px}
 .side{display:flex;flex-direction:column;gap:16px}
@@ -165,11 +166,11 @@ const TX={
     x0:`<span>each position shows the argmax of the posterior m, shaded by its probability</span><span><span class="k t chg">chg</span>differs from the previous step's prediction</span>`,
     ord:`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span><span><span class="k t r">dec</span>decided only at final decoding</span>`},
   d_title:(i,t)=>`Position ${i}: final ${t}`,
-  d_frag:c=>c?` (a byte piece of a split character; the text shows “${c}” here)`:' (a byte piece of a split character, shown on a later token)',d_settle:s=>`Unchanged from step ${s} on`,d_noVoteEnd:'No votes until the last step; appears only at final decoding',d_decOnly:'Decided only at final decoding (differs from the leader of N_K)',
+  d_frag:c=>c?` (a byte piece of a split character; the text shows “${c}” here)`:' (a byte piece of a split character, shown on a later token)',d_settle:s=>`Unchanged from step ${s} on`,d_noVoteEnd:'No votes until the last step; appears only at final decoding',d_decOnly:'Decided only at final decoding (differs from the leader of N_K)',d_decTie:(s,n,inn)=>`Decided only at final decoding: the votes ended tied (${s}, ${n} ${n===1?'vote':'votes'} each), and the final token ${inn?'was drawn from m(N_K)':'drawn from m(N_K) is not among them'}`,d_tieEnd:(s,n)=>` (votes tied at the end: ${s}, ${n} ${n===1?'vote':'votes'} each)`,
   d_sum:(K,tot,fin,k3,top)=>`. At step ${K}: ${tot} ${tot===1?'vote':'votes'} in total, ${fin} for the final token. Posterior top ${k3} before final decoding: ${top}`,
   d_c1:'Vote counts over the steps (drop to 0 when reset)',d_c2:k3=>`Probability of the same tokens under the posterior m (only the top ${k3} were recorded; gaps mean outside the top ${k3})`,
   a_ps1:'Vote counts of each token at this position',a_ps2:'Posterior probability of each token at this position',
-  d_hist:n=>`Vote history (${n} ${n===1?'step':'steps'} with votes)`,d_th:k3=>['Step','Λ','Votes this step','Leader',`m the votes were drawn from (top ${k3})`],d_none:'This position received no votes on the grid',
+  d_hist:n=>`Vote history (${n} ${n===1?'step':'steps'} with votes)`,d_th:k3=>['Step','Λ','Votes this step','Leader (most votes)',`m the votes were drawn from (top ${k3})`],d_none:'This position received no votes on the grid',d_tie:n=>`tie, ${n} ${n===1?'vote':'votes'} each`,d_noLead:'none',d_more:n=>`${n} more`,d_tieNote:'“=” marks tied vote counts. The text view keeps the earlier leader until one token pulls ahead; the final token is drawn from m(N_K), which can break a tie either way.',
   other:n=>`${n} others`,tip_step:(f,l)=>`<b>Step ${f}</b>, Λ = ${l}`,tip_v:(name,n)=>`${name}: ${n} ${n===1?'vote':'votes'}`,tip_m:(p,k3)=>`, m ${p==null?`not in top ${k3}`:p}`,
   loadT:(lab,n,tot)=>`Loading the ${lab} trace: ${n}${tot} MB`,failed:lab=>`Could not load the ${lab} trace.`,labT:(lab,T)=>`${lab}, T=${T}`};
 const tr=()=>TX;
@@ -339,17 +340,27 @@ function detail(i){
   for(const l of lines){l.p=new Array(K+1).fill(null);if(l.other)continue;for(let f=0;f<=K;f++){const P=post(f);for(let j=0;j<k3;j++)if(P.top_tok[i*k3+j]===l.t){l.p[f]=P.top_p[i*k3+j];break}}}
   const rows=ev.reduce((acc,[k,t,c])=>{(acc[k]=acc[k]||[]).push(`${c>0?'+':''}${c}×${v(t)}`);return acc},{});
   const ks=Object.keys(rows).map(Number).sort((a,b)=>a-b);
-  const body=ks.map(k=>`<tr><td class="num">${k+1}</td><td class="num">${lam[k].toFixed(2)}→${lam[k+1].toFixed(2)}</td><td>${rows[k].join(' ')}</td><td>${v(lead[(k+1)*L+i])}</td><td>${top(k)}</td></tr>`).join('');
-  const st=settle[i],stTxt=st<=K?tr().d_settle(st):lead[K*L+i]<0?tr().d_noVoteEnd:tr().d_decOnly;
+  const tieAt={},cm=new Map();let tieEnd=null;
+  for(let e=0;e<ev.length;){const k=ev[e][0];
+    while(e<ev.length&&ev[e][0]===k){const [,t,c]=ev[e],n=(cm.get(t)||0)+c;if(n<=0)cm.delete(t);else cm.set(t,n);e++}
+    let bc=0;for(const c of cm.values())if(c>bc)bc=c;
+    const ts=[...cm].filter(([,c])=>c===bc).map(([t])=>t);tieEnd=bc>0&&ts.length>1?{bc,ts}:null;if(tieEnd)tieAt[k]=tieEnd}
+  const tied=(ld,tt)=>{const o=[ld,...tt.ts.filter(t=>t!==ld)];return o.slice(0,4).map(v).join(' = ')+(o.length>4?` = ${esc(tr().d_more(o.length-4))}`:'')};
+  const leadCell=k=>{const ld=lead[(k+1)*L+i],tt=tieAt[k];if(ld<0)return `<span class="note">${esc(tr().d_noLead)}</span>`;
+    return tt?`${tied(ld,tt)} <span class="tiel">${esc(tr().d_tie(tt.bc))}</span>`:v(ld)};
+  const body=ks.map(k=>`<tr><td class="num">${k+1}</td><td class="num">${lam[k].toFixed(2)}→${lam[k+1].toFixed(2)}</td><td>${rows[k].join(' ')}</td><td>${leadCell(k)}</td><td>${top(k)}</td></tr>`).join('');
+  const st=settle[i],ldK=lead[K*L+i],endS=tieEnd&&ldK>=0?tied(ldK,tieEnd):'';
+  const stTxt=st<=K?esc(tr().d_settle(st))+(endS?tr().d_tieEnd(endS,tieEnd.bc):''):ldK<0?esc(tr().d_noVoteEnd)
+    :endS?tr().d_decTie(endS,tieEnd.bc,tieEnd.ts.includes(fin)):esc(tr().d_decOnly);
   const tot=lines.reduce((a,l)=>a+l.cnt[K],0),finN=lines[0].cnt[K];
   const sw=l=>`<i style="background:${l.col}"${l.other?' class="dash"':''}></i>`;
   const th=tr().d_th(k3);
-  $('detail').innerHTML=`<h2>${tr().d_title(i,v(fin))}</h2>${HEX[fin]!==undefined?`<p class="note">${esc(tr().d_frag(D.fdisp[i]))}</p>`:''}<p>${esc(stTxt)}${tr().d_sum(K,tot,finN,k3,top(K))}</p>
+  $('detail').innerHTML=`<h2>${tr().d_title(i,v(fin))}</h2>${HEX[fin]!==undefined?`<p class="note">${esc(tr().d_frag(D.fdisp[i]))}</p>`:''}<p>${stTxt}${tr().d_sum(K,tot,finN,k3,top(K))}</p>
   <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):v(l.t)}</span>`).join('')}</div>
   <p class="pt">${esc(tr().d_c1)}</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="${esc(tr().a_ps1)}"></svg></div>
   <p class="pt">${esc(tr().d_c2(k3))}</p><div class="pfig small" id="pf2"><svg id="ps2" role="img" aria-label="${esc(tr().a_ps2)}"></svg></div>
   <div class="ptip" id="ptip" hidden></div>
-  <details><summary>${esc(tr().d_hist(ks.length))}</summary><div class="scroll"><table class="hist"><thead><tr>${th.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="5">${esc(tr().d_none)}</td></tr>`}</tbody></table></div></details>`;
+  <details><summary>${esc(tr().d_hist(ks.length))}</summary><div class="scroll"><table class="hist"><thead><tr>${th.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="5">${esc(tr().d_none)}</td></tr>`}</tbody></table></div>${Object.keys(tieAt).length?`<p class="note">${esc(tr().d_tieNote)}</p>`:''}</details>`;
   let X=null;
   pdraw=()=>{
     const s1=$('ps1'),s2=$('ps2');if(!s1||!s2)return;
