@@ -315,7 +315,7 @@ function drawCursor(){const c=document.getElementById('cur');if(c&&chartX){c.set
 let pdraw=null,pcur=null;
 function detail(i){
   const {d,K,L,k3,lead,perPos,settle,post}=D,lam=d.lam,v=t=>`<code>${esc(vis(tokStr(t)))}</code>`;
-  const top=k=>{const P=post(k);let s=[];for(let j=0;j<k3;j++)s.push(`${v(P.top_tok[i*k3+j])} ${P.top_p[i*k3+j].toFixed(2)}`);return s.join(tr().sep)};
+  const top=k=>{const P=post(k);let s=[];for(let j=0;j<k3;j++)if(j===0||P.top_p[i*k3+j]>=0.005)s.push(`${v(P.top_tok[i*k3+j])} ${P.top_p[i*k3+j].toFixed(2)}`);return s.join(tr().sep)};
   const ev=perPos[i],order=[],cur=new Map(),ser=new Map();
   for(const [,t] of ev)if(!order.includes(t))order.push(t);
   for(const t of order)ser.set(t,new Int16Array(K+1));
@@ -389,7 +389,7 @@ async function getJSON(url,label,my){
   if(!r.body||!r.body.getReader)return r.json();
   const total=+r.headers.get('Content-Length')||0,rd=r.body.getReader(),chunks=[];let n=0;
   for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);n+=value.length;
-    if(my===ticket)$('find').textContent=tr().loadT(label,(n/1e6).toFixed(1),total?' / '+(total/1e6).toFixed(1):'')}
+    if(my===ticket)$('find').textContent=tr().loadT(label,(n/1e6).toFixed(1),total&&n<=total?' / '+(total/1e6).toFixed(1):'')}
   const buf=new Uint8Array(n);let o=0;for(const c of chunks){buf.set(c,o);o+=c.length}
   return JSON.parse(new TextDecoder().decode(buf));
 }
