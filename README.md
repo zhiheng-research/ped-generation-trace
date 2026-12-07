@@ -5,10 +5,6 @@ Poisson Evidence Diffusion (PED), next to PED with a reset corrector and MDLM.
 
 **Live page:** https://zhiheng-research.github.io/ped-generation-trace/
 
-The page is in English and Chinese: it follows the browser's language, and the button at the top right
-switches between them. To link to one language, add `#en` or `#zh`:
-https://zhiheng-research.github.io/ped-generation-trace/#en
-
 ## What the page shows
 
 - **Three views of the same sample**, scrubbable step by step:

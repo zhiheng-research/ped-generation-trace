@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -55,7 +55,6 @@ input[type=range]{width:100%;accent-color:var(--deep);height:28px}
 .fig{position:relative;height:170px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
-.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 20px;flex-wrap:wrap}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px}
 .legend span.k{display:inline-block;min-width:26px;padding:0 4px;border-radius:3px;margin-right:4px;color:var(--ink)}
 .ramp{display:inline-block;width:90px;height:12px;border-radius:2px;vertical-align:middle;background:linear-gradient(90deg,var(--deep),var(--mint))}
@@ -84,19 +83,16 @@ code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3p
 </head>
 <body>
 <header class="band" style="padding-bottom:8px">
-  <div class="head">
-    <h1 data-tx="h1">How one OWT sample is generated, step by step</h1>
-    <div class="seg" id="lang" role="group" aria-label="Language"><button data-l="zh" aria-pressed="false" lang="zh">中文</button><button data-l="en" aria-pressed="true" lang="en">English</button></div>
-  </div>
-  <p class="find" id="find" data-tx="loading">Loading the sampling trace…</p>
+  <h1>How one OWT sample is generated, step by step</h1>
+  <p class="find" id="find">Loading the sampling trace…</p>
   <p class="sub" id="meta"></p>
   <div class="bar">
-    <div class="seg" id="traces" role="group" data-ax="a_sampler"></div>
-    <div class="seg" id="Ts" role="group" data-ax="a_T"><button data-t="64" aria-pressed="false">T = 64</button><button data-t="512" aria-pressed="true">T = 512</button></div>
-    <div class="seg" id="modes" role="group" data-ax="a_view">
-      <button id="m-ev" data-m="ev" aria-pressed="true" data-tx="m_ev"></button>
-      <button id="m-x0" data-m="x0" aria-pressed="false" data-tx="m_x0"></button>
-      <button id="m-ord" data-m="ord" aria-pressed="false" data-tx="m_ord"></button>
+    <div class="seg" id="traces" role="group" aria-label="Sampler"></div>
+    <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="64" aria-pressed="false">T = 64</button><button data-t="512" aria-pressed="true">T = 512</button></div>
+    <div class="seg" id="modes" role="group" aria-label="View">
+      <button id="m-ev" data-m="ev" aria-pressed="true">Evidence leader (most votes in N)</button>
+      <button id="m-x0" data-m="x0" aria-pressed="false">Model prediction x̂₀</button>
+      <button id="m-ord" data-m="ord" aria-pressed="false">Settle time</button>
     </div>
   </div>
   <div class="legend" id="legend"></div>
@@ -104,7 +100,7 @@ code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3p
 <main class="band grid" style="padding-top:8px">
   <section>
     <div class="galley" id="galley" aria-live="off"></div>
-    <p class="note" data-tx="note_galley"></p>
+    <p class="note">Click any token to see its vote history and posterior. Keyboard: space to play or pause, ← → to step.</p>
   </section>
   <aside class="side">
     <div>
@@ -112,18 +108,18 @@ code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3p
       <div class="note" id="stepsub"></div>
     </div>
     <div class="ctl">
-      <button id="first" data-ax="a_first">⏮</button>
-      <button id="prev" data-ax="a_prev">‹</button>
+      <button id="first" aria-label="Back to the start">⏮</button>
+      <button id="prev" aria-label="Previous step">‹</button>
       <button id="play" class="play">Play</button>
-      <button id="next" data-ax="a_next">›</button>
-      <button id="last" data-ax="a_last">⏭</button>
-      <div class="seg" id="speed" role="group" data-ax="a_speed"><button data-fps="2" aria-pressed="false" data-tx="speed2"></button><button data-fps="8" aria-pressed="true">8</button><button data-fps="30" aria-pressed="false">30</button></div>
+      <button id="next" aria-label="Next step">›</button>
+      <button id="last" aria-label="Jump to final decoding">⏭</button>
+      <div class="seg" id="speed" role="group" aria-label="Playback speed"><button data-fps="2" aria-pressed="false">2 steps/s</button><button data-fps="8" aria-pressed="true">8</button><button data-fps="30" aria-pressed="false">30</button></div>
     </div>
-    <input type="range" id="slider" min="0" max="1" value="0" data-ax="a_slider">
+    <input type="range" id="slider" min="0" max="1" value="0" aria-label="Step">
     <dl class="stats" id="stats"></dl>
     <div>
-      <div class="fig" id="fig"><svg id="chart" role="img" data-ax="a_chart"></svg></div>
-      <p class="note" data-tx="note_chart"></p>
+      <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Reveals and leader changes per step"></svg></div>
+      <p class="note">Top: share of positions with at least one vote. Bottom: positions revealed (mint) and positions whose leading token changed (black) at each step; for large T one bar sums neighbouring steps (the number at top left is the axis maximum). Click to jump to a step.</p>
     </div>
     <div class="detail" id="detail"></div>
   </aside>
@@ -134,37 +130,8 @@ const TRACES=[
   {k:'ped_k1e-6',label:'PED κ=1e-6'},
   {k:'ped_k1e-6_reset0.04',label:'PED + reset σ=0.04'},
   {k:'mdlm',label:'MDLM'}];
-const S={
-zh:{title:'OWT 单样本生成回放',h1:'OWT 单条样本是怎样一步步生成的',loading:'正在读取采样轨迹…',
-  m_ev:'证据 N 的领先 token',m_x0:'模型预测 x̂₀',m_ord:'定稿时间',
-  note_galley:'点任意 token 看这个位置的投票历史和后验。键盘：空格播放/暂停，← → 单步。',
-  note_chart:'上：有票位置占比。下：每步新揭示（薄荷绿）与换字（黑）位置数，T 大时一根柱子合并相邻几步（左上角数字是纵轴最大值）。点图跳到该步。',
-  play:'播放',pause:'暂停',speed2:'2 步/秒',
-  a_sampler:'采样器',a_T:'步数 T',a_view:'视图',a_first:'回到开头',a_prev:'上一步',a_next:'下一步',a_last:'跳到最终解码',a_speed:'播放速度',a_slider:'步数',a_chart:'每步揭示与换字数',
-  none_h:'未选中位置',none_p:'在左边点一个 token。',sep:'，',
-  meta:(D,m,L)=>`${D.label}（${m.ckpt}），κ=${m.kappa}，τ 网格 T=${m.steps}，top-p ${m.top_p}${m.corrector?`，校正 ${m.corrector}`:''}，L=${L}，seed ${m.seed}（${m.device} 上单独采的一条，不是评测文件里的样本），Λ_max=${m.lam_max.toFixed(2)}`,
-  find_none:L=>`${L} 个位置都是一经揭开就不再改变：每个位置只在它第一次有票的那一步被决定。`,
-  find:(L,n,pct,nr,all,late,fc)=>`${L} 个位置里有 ${n} 个（${pct}）在途中显示过和最终不同的 token`+(nr?(nr===L?'，所有位置都被 reset 清零过':`，${nr} 个位置被 reset 清零过`):'')+`；领先 token 的 ${all} 次改变里 ${late} 次发生在最后四分之一的步数，最终解码又改写 ${fc} 个。`,
-  step:(f,K)=>`第 ${f} / ${K} 步`,decode:'最终解码',sub0:'Λ=0：所有位置都还没有票',
-  sub:(f,l,t)=>`已做 ${f} 步更新，Λ=${l}，τ=${t}`,subDec:p=>`从 m(N_K) 采 x（top-p ${p}）`,
-  stats:['有票位置','本步新揭示','本步换字','累计换字','平均后验熵','平均票数'],
-  perBar:b=>`每柱 ${b} 步`,decTick:'解码',
-  legend:{ev:`<span><span class="k t b">&nbsp;&nbsp;</span>还没有票</span><span><span class="k t n">new</span>本步第一次有票</span><span><span class="k t f">flip</span>本步领先 token 改变</span><span><span class="k t r">reset</span>本步被 reset 清零</span><span><span class="k t tie">tie</span>票数并列</span>`,
-    x0:`<span>每个位置显示后验 m 的 argmax，深浅 = 其概率</span><span><span class="k t chg">chg</span>与上一步预测不同</span>`,
-    ord:`<span>颜色 = 这个位置的最终 token 从第几步起不再变：<span class="ramp"></span> 早 → 晚</span><span><span class="k t r">dec</span>最终解码才定</span>`},
-  d_title:(i,t)=>`位置 ${i}：最终 ${t}`,d_settle:s=>`第 ${s} 步起不再变`,d_noVoteEnd:'到最后一步都没有票，最终解码时才出现',d_decOnly:'最终解码时才定（与 N_K 的领先 token 不同）',
-  d_sum:(K,tot,fin,k3,top)=>`；第 ${K} 步时共 ${tot} 票，其中 ${fin} 票投给最终 token。最终解码前后验 top-${k3}：${top}`,
-  d_c1:'票数随步数变化（reset 清零时掉回 0）',d_c2:k3=>`同一批 token 在后验 m 中的概率（只记了 top-${k3}，断开处表示不在 top-${k3} 里）`,
-  a_ps1:'该位置各 token 的票数',a_ps2:'该位置各 token 的后验概率',
-  d_hist:n=>`逐步投票记录（${n} 步有票）`,d_th:k3=>['步','Λ','本步投票','领先',`投票所依据的 m（top-${k3}）`],d_none:'这个位置在网格上没有收到票',
-  other:n=>`其他 ${n} 个`,tip_step:(f,l)=>`<b>第 ${f} 步</b>，Λ=${l}`,tip_v:(name,n)=>`${name}：${n} 票`,tip_m:(p,k3)=>`，m ${p==null?`不在 top-${k3}`:p}`,
-  loadT:(lab,n,tot)=>`正在读取 ${lab} 的轨迹：${n}${tot} MB`,failed:lab=>`${lab} 的轨迹读取失败。`,labT:(lab,T)=>`${lab}，T=${T}`},
-en:{title:'OWT generation replay',h1:'How one OWT sample is generated, step by step',loading:'Loading the sampling trace…',
-  m_ev:'Evidence leader (most votes in N)',m_x0:'Model prediction x̂₀',m_ord:'Settle time',
-  note_galley:'Click any token to see its vote history and posterior. Keyboard: space to play or pause, ← → to step.',
-  note_chart:'Top: share of positions with at least one vote. Bottom: positions revealed (mint) and positions whose leading token changed (black) at each step; for large T one bar sums neighbouring steps (the number at top left is the axis maximum). Click to jump to a step.',
-  play:'Play',pause:'Pause',speed2:'2 steps/s',
-  a_sampler:'Sampler',a_T:'Number of steps T',a_view:'View',a_first:'Back to the start',a_prev:'Previous step',a_next:'Next step',a_last:'Jump to final decoding',a_speed:'Playback speed',a_slider:'Step',a_chart:'Reveals and leader changes per step',
+const TX={
+  play:'Play',pause:'Pause',
   none_h:'No position selected',none_p:'Click a token on the left.',sep:', ',
   meta:(D,m,L)=>`${D.label} (${m.ckpt}), κ=${m.kappa}, τ grid T=${m.steps}, top-p ${m.top_p}${m.corrector?`, corrector ${m.corrector}`:''}, L=${L}, seed ${m.seed} (a single sample drawn separately on ${m.device}, not one of the evaluation samples), Λ_max=${m.lam_max.toFixed(2)}`,
   find_none:L=>`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`,
@@ -182,9 +149,8 @@ en:{title:'OWT generation replay',h1:'How one OWT sample is generated, step by s
   a_ps1:'Vote counts of each token at this position',a_ps2:'Posterior probability of each token at this position',
   d_hist:n=>`Vote history (${n} ${n===1?'step':'steps'} with votes)`,d_th:k3=>['Step','Λ','Votes this step','Leader',`m the votes were drawn from (top ${k3})`],d_none:'This position received no votes on the grid',
   other:n=>`${n} others`,tip_step:(f,l)=>`<b>Step ${f}</b>, Λ = ${l}`,tip_v:(name,n)=>`${name}: ${n} ${n===1?'vote':'votes'}`,tip_m:(p,k3)=>`, m ${p==null?`not in top ${k3}`:p}`,
-  loadT:(lab,n,tot)=>`Loading the ${lab} trace: ${n}${tot} MB`,failed:lab=>`Could not load the ${lab} trace.`,labT:(lab,T)=>`${lab}, T=${T}`}};
-let lang=(location.hash==='#en'||location.hash==='#zh')?location.hash.slice(1):((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en');
-const tr=()=>S[lang];
+  loadT:(lab,n,tot)=>`Loading the ${lab} trace: ${n}${tot} MB`,failed:lab=>`Could not load the ${lab} trace.`,labT:(lab,T)=>`${lab}, T=${T}`};
+const tr=()=>TX;
 const fileOf=(j,T)=>`${TRACES[j].k}_T${T}_topp0.9_s0.json`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -421,17 +387,7 @@ $('chart').addEventListener('click',e=>{if(!chartX)return;const r=$('chart').get
 document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
 const ro=new ResizeObserver(()=>drawChart());ro.observe($('fig'));
 const pro=new ResizeObserver(()=>{if(pdraw)pdraw()});pro.observe($('detail'));
-function applyLang(){
-  document.documentElement.lang=lang;document.title=tr().title;
-  for(const el of document.querySelectorAll('[data-tx]'))el.textContent=tr()[el.dataset.tx];
-  for(const el of document.querySelectorAll('[data-ax]'))el.setAttribute('aria-label',tr()[el.dataset.ax]);
-  [...$('lang').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lang));
-  $('play').textContent=timer?tr().pause:tr().play;legend();
-  if(D){texts();render();drawChart();if(sel>=0)detail(sel);else noDetail()}else noDetail();
-}
-$('lang').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.l===lang)return;lang=b.dataset.l;try{history.replaceState(null,'','#'+lang)}catch(_){}applyLang()});
-window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if((h==='en'||h==='zh')&&h!==lang){lang=h;applyLang()}});
-applyLang();
+legend();noDetail();
 load(0,512).catch(fail);
 }
 </script>
