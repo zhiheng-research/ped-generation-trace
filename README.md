@@ -12,7 +12,7 @@ voting for, what the model predicts, and when each position settles.
 | [`qm9/`](qm9/) | QM9 molecules, SMILES of 32 tokens | in preparation |
 | [`owt/`](owt/) | OpenWebText, 1024 GPT-2 tokens, top-p 0.9 | ready |
 | [`owt2/`](owt2/) | OpenWebText, 1024 GPT-2 tokens, top-p 1.0 | ready |
-| [`lm1b/`](lm1b/) | One Billion Word sentences, 128 BERT tokens | in preparation |
+| [`lm1b/`](lm1b/) | One Billion Word text, 128 BERT tokens, top-p 1.0 | ready |
 
 The root `index.html` links the pages; each page links back. Every page is plain HTML/JS with no
 build step and loads its JSON traces with `fetch`, so serve the folder instead of opening files from disk:
@@ -86,3 +86,28 @@ T ∈ {8, 16, 32, 64, 128, 256, 512}. The PED traces are picked for readability 
 for `owt/`; PED at T = 256 from 512 samples), and the MDM traces are single random samples drawn on GPU.
 At top-p 1.0 and small T even the most readable samples are rough, and some span several documents; the
 page says so for each.
+
+## LM1B (`lm1b/`)
+
+The page of `owt2/` for the One Billion Word benchmark (LM1B): sequences of 128 `bert-base-uncased` tokens,
+so the text is lower case. Word pieces are joined for display (`##` pieces onto the previous piece, no space
+before closing punctuation, `it's`, `non-cash`, `3.9`, `1,000`); the detail panel shows the pieces as they are.
+LM1B rows are single sentences padded with `[PAD]`, and neither model is trained to predict `[PAD]`, so a
+sample fills all 128 positions, normally as one `[CLS] … [SEP]` span of a few sentences.
+
+- **Samplers**, in the page's order: PED κ = 1e-5 + reset σ = 0.04, PED κ = 1e-5 (τ-leaping), both from the
+  same 200k-step checkpoint, and MDM, our 200k-step LM1B run of the MDLM code (EMA weights), which goes
+  through the same loop as a κ = 0 posterior (reveal_step on the τ grid of LogLinear(0, −log 1e-5), MDLM's
+  ancestral sampler on its uniform t grid). τ grid, top-p 1.0, T ∈ {8, 16, 32, 64, 128, 256, 512}, final
+  decode sampled from m(N_K).
+- **Which samples**: every PED trace is **picked for readability, not at random**. For each sampler and T, a
+  pool was drawn on GPU (2048 samples at T ≤ 64, 1024 at T ≥ 128), scored by GPT-2 Large perplexity of the
+  decoded text and by unigram entropy, and the lowest-perplexity ones with entropy ≥ 4.18 (the 5th percentile
+  of real LM1B text packed to 128 tokens) were read; the one shown is the most coherent, logically connected
+  passage among those read, without invented quotes from real people. The page gives its perplexity, its
+  rank among the samples that pass the entropy cut and in the whole pool, and the median of the pool. Without
+  the reset corrector and at small T even the most readable samples are rough (pool medians of GPT-2 Large
+  perplexity 230–375, against 109 for PED + reset at T = 512). The MDM traces are single random samples drawn
+  on GPU (the first of a batch, seed 0).
+- **Files**: `lm1b/<sampler>_T<T>_topp1.0_s0.json`, the format of `owt/`; the token-id → string table holds
+  the raw BERT word pieces.
