@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protein generation replay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* VOICE work: a lab notebook figure, dense and exact; sibling of the OWT replay page
+   IDEA a sequence viewer that fills in as evidence arrives: one cell per position, a space-time map of the
+        whole run, and the fold the sequence becomes
+   COLOUR white / black; residue class in the first three chart slots (blue hydrophobic, orange charged,
+          aqua polar or small); a deep-green ring for "new this step", inverted ink for "changed its token";
+          AlphaFold bands for pLDDT; one blue ramp for posterior probability
+   TYPE Space Grotesk 700 for figures and title, Inter for text, monospace for residues
+   LAYOUT laptop: sticky playback strip; sequence, space-time map and step charts left, structure and the
+          selected position right; phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--rule:light-dark(#dcdedd,#2c2f2e);--blank:light-dark(#e4e6e5,#262928);--mint:light-dark(#b8f5d0,#1f6b47);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f6f7f6,#151716);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s7:light-dark(#6a4ce2,#9887ef)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,"PingFang SC","Noto Sans CJK SC",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font:700 clamp(28px,3.4vw,42px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+h2{font:700 20px "Space Grotesk",sans-serif;margin:0 0 6px}
+.find{margin:0;max-width:78ch;font-size:17px}
+.sub{color:var(--mute);font-size:14px;margin:6px 0 0;max-width:110ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--ink);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--ink);background:var(--bg);color:var(--ink);font:500 14px Inter,sans-serif;padding:0 14px;min-height:40px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg.small button{min-height:32px;padding:0 10px;font-size:13px}
+button:focus-visible,input:focus-visible,.t:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px;align-items:center}
+.legend .k{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;padding:0 4px;border-radius:3px;margin-right:4px;color:var(--ink);font:600 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;vertical-align:middle}
+.ramp{display:inline-block;width:90px;height:12px;border-radius:2px;vertical-align:middle;background:linear-gradient(90deg,var(--deep),var(--mint))}
+.strip{position:sticky;top:0;z-index:5;background:var(--bg);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:8px max(4vw,16px);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctl>button{min-width:44px;min-height:44px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);font:600 16px Inter,sans-serif;cursor:pointer}
+.ctl>button.play{background:var(--ink);color:var(--bg);padding:0 16px}
+.stepbox{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;min-width:16ch}
+.big{font:700 clamp(24px,2.4vw,32px)/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.slide{flex:1 1 260px}
+input[type=range]{width:100%;accent-color:var(--deep);height:28px;margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;align-items:start}
+.col{display:flex;flex-direction:column;gap:22px}
+.box{border:1px solid var(--rule);border-radius:8px;padding:14px 16px}
+.seq .row{display:flex;gap:8px;align-items:center;margin:3px 0}
+.seq .rl{flex:0 0 30px;text-align:right;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.seq .grp{flex:1 1 0;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px}
+.t{display:flex;align-items:center;justify-content:center;height:26px;border-radius:3px;font:600 14px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;cursor:pointer;color:var(--ink);transition:background-color .15s}
+.t.k0{background:color-mix(in oklab,var(--s1) 30%,var(--bg))}
+.t.k1{background:color-mix(in oklab,var(--s2) 32%,var(--bg))}
+.t.k2{background:color-mix(in oklab,var(--s3) 30%,var(--bg))}
+.t.k3{box-shadow:inset 0 0 0 1.5px var(--ink);font-weight:700}
+.t.k4{color:var(--mute)}
+.t.b{background:var(--blank);color:transparent}
+.t.n{box-shadow:inset 0 0 0 2.5px var(--deep)}
+.t.f{background:var(--ink)!important;color:var(--bg)}
+.t.r{outline:1.5px dashed var(--ink);outline-offset:-1px}
+.t.tie{text-decoration:underline dashed;text-underline-offset:3px}
+.t.chg{text-decoration:underline 3px var(--deep);text-underline-offset:3px}
+.t.sel{outline:2.5px solid var(--deep);outline-offset:1px}
+.kfig{position:relative;margin-top:6px}
+.kfig canvas{position:absolute;left:44px;right:8px;top:6px;width:calc(100% - 52px);image-rendering:pixelated;image-rendering:crisp-edges;border-radius:2px}
+.kfig svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px;margin:0}
+.stats div{border-top:1px solid var(--rule);padding-top:6px}
+.stats dt{color:var(--mute);font-size:13px}
+.stats dd{margin:0;font:600 19px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;height:170px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.mol{position:relative;height:340px;border-radius:6px;overflow:hidden;background:var(--bg);border:1px solid var(--rule)}
+.molhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px}
+.detail p{margin:4px 0;font-size:14px}
+.plg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin:10px 0 2px}
+.plg i,.ptip i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.plg i.box,.ptip i.box{height:10px;width:10px}
+.plg i.dash,.ptip i.dash{background:repeating-linear-gradient(90deg,var(--mute) 0 4px,transparent 4px 7px)!important}
+.pt{font-size:13px;color:var(--mute);margin:12px 0 0}
+.pfig{position:relative;height:160px}
+.pfig.small{height:110px}
+.pfig.ballot{height:200px}
+.pfig.heat{height:252px}
+.pfig svg,.pfig canvas{position:absolute;inset:0;width:100%;height:100%}
+.pfig svg{cursor:crosshair}
+.pfig canvas{image-rendering:pixelated}
+.ptip{position:absolute;z-index:6;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;font-size:13px;line-height:1.45;box-shadow:0 2px 8px rgb(0 0 0/.12);max-width:300px}
+details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
+.hist{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.hist th,.hist td{text-align:left;padding:4px 6px;border-top:1px solid var(--rule);vertical-align:top}
+.hist td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.note{color:var(--mute);font-size:13px;margin:6px 0 0}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.seg button{padding:0 10px;font-size:13px}.box{padding:10px}.t{font-size:12px;height:22px}}
+@media(prefers-reduced-motion:reduce){.t{transition:none}}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;font-size:14px;margin:0 0 16px}
+.crumbs a{color:var(--mute);text-decoration:none}
+.crumbs a:hover{color:var(--ink);text-decoration:underline}
+.crumbs a.home{color:var(--ink);font-weight:600;margin-right:6px}
+.crumbs a[aria-current=page]{color:var(--ink);font-weight:600}
+a:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:12px">
+  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/" aria-current="page">Protein</a><a href="../qm9/">QM9</a><a href="../owt/">OWT</a><a href="../lm1b/">LM1B</a></nav>
+  <h1>How one protein is generated, step by step</h1>
+  <p class="find" id="find">Loading the sampling trace…</p>
+  <p class="sub" id="meta"></p>
+  <div class="bar">
+    <div class="seg" id="traces" role="group" aria-label="Sampler"></div>
+    <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="16" aria-pressed="false">T = 16</button><button data-t="64" aria-pressed="false">T = 64</button><button data-t="512" aria-pressed="true">T = 512</button></div>
+    <div class="seg" id="modes" role="group" aria-label="View">
+      <button data-m="ev" aria-pressed="true">Evidence leader (most votes in N)</button>
+      <button data-m="x0" aria-pressed="false">Model prediction x̂₀</button>
+      <button data-m="ord" aria-pressed="false">Settle time</button>
+    </div>
+  </div>
+  <div class="legend" id="legend"></div>
+</header>
+<div class="strip" id="strip">
+  <div class="ctl">
+    <button id="first" aria-label="Back to the start">⏮</button>
+    <button id="prev" aria-label="Previous step">‹</button>
+    <button id="play" class="play">Play</button>
+    <button id="next" aria-label="Next step">›</button>
+    <button id="last" aria-label="Jump to final decoding">⏭</button>
+    <div class="seg small" id="speed" role="group" aria-label="Playback speed"><button data-fps="2" aria-pressed="false">2 steps/s</button><button data-fps="8" aria-pressed="true">8</button><button data-fps="30" aria-pressed="false">30</button></div>
+  </div>
+  <div class="stepbox"><span class="big" id="stepbig">—</span><span class="note" id="stepsub" style="margin:0"></span></div>
+  <div class="slide"><input type="range" id="slider" min="0" max="1" value="0" aria-label="Step"></div>
+</div>
+<main class="band grid" style="padding-top:20px">
+  <div class="col">
+    <section class="box">
+      <h2>The sequence</h2>
+      <div class="seq" id="seq" aria-live="off"></div>
+      <p class="note">One cell per position of the 256-token window, numbered from 1; <code>*</code> is <code>&lt;eos&gt;</code> and <code>·</code> is <code>&lt;pad&gt;</code>. Click a cell to follow that position. Keyboard: space to play or pause, ← → to step.</p>
+    </section>
+    <section class="box">
+      <h2>The whole run at once</h2>
+      <div class="kfig" id="kfig"><canvas id="kcv"></canvas><svg id="ksvg" role="img" aria-label="Space-time map: positions across, steps down"></svg></div>
+      <p class="note" id="knote"></p>
+    </section>
+    <section class="box">
+      <dl class="stats" id="stats"></dl>
+      <div class="fig" id="fig" style="margin-top:14px"><svg id="chart" role="img" aria-label="Positions with votes, reveals and leader changes per step"></svg></div>
+      <p class="note">Top: share of the 256 positions with at least one vote. Bottom: positions revealed (mint) and positions whose leading token changed (black) at each step; for large T one bar sums neighbouring steps (the number at top left is the axis maximum). Click to jump to a step.</p>
+    </section>
+  </div>
+  <div class="col">
+    <section class="box">
+      <div class="molhead"><h2 id="moltitle">Structure</h2><div class="seg small" id="molcol" role="group" aria-label="Structure colour"><button data-c="plddt" aria-pressed="true">pLDDT</button><button data-c="settle" aria-pressed="false">Settle time</button><button data-c="cls" aria-pressed="false">Residue class</button></div></div>
+      <div class="mol" id="mol"></div>
+      <div class="legend" id="mollegend" style="margin-top:8px"></div>
+      <p class="note" id="molnote"></p>
+      <div class="pfig small" id="ptmfig" style="margin-top:6px"><svg id="ptm" role="img" aria-label="pTM of the folded x-hat-0 over the steps"></svg></div>
+      <p class="note">ESMFold pTM of x̂₀ (the posterior's most likely token at every position, cut at its first <code>*</code> or <code>·</code>) at the folded steps, and of the final sample at "decode". The grey line is the mean pTM of real UniRef50 sequences (0.43). Early on, x̂₀ is close to a homopolymer (mostly L) that ESMFold folds as one long helix, often with a high pTM; the number only means something once the votes have shaped the sequence. The viewer shows the latest folded step at or before the current one, superposed on the final structure. Click to jump to a step.</p>
+    </section>
+    <section class="detail" id="detail"></section>
+  </div>
+</main>
+<script>
+{
+const TRACES=[
+  {k:'ped_k0.01',label:'PED κ=0.01'},
+  {k:'ped_k0.01_reset0.04',label:'PED + reset σ=0.04'},
+  {k:'mdlm',label:'MDLM'}];
+const AA='ACDEFGHIKLMNPQRSTVWY',EOS=20,PAD=21,V=22;
+const CLS=[...AA].map(a=>'ACFILMVWY'.includes(a)?0:'DEKR'.includes(a)?1:2).concat([3,4]);
+const CLSN=['hydrophobic','charged','polar or small'];
+const N3=['ALA','CYS','ASP','GLU','PHE','GLY','HIS','ILE','LYS','LEU','MET','ASN','PRO','GLN','ARG','SER','THR','VAL','TRP','TYR'];
+const FULL=['Ala','Cys','Asp','Glu','Phe','Gly','His','Ile','Lys','Leu','Met','Asn','Pro','Gln','Arg','Ser','Thr','Val','Trp','Tyr'];
+const REAL_PTM=0.428;   // mean ESMFold pTM of real UniRef50 sequences (4 sets x 1024, protein report)
+const AF=[[90,'#0053D6'],[70,'#65CBF3'],[50,'#FFDB13'],[-1,'#FF7D45']];
+const ch=t=>t<0?'':t<20?AA[t]:t===EOS?'*':'·';
+const tname=t=>t<0?'—':t<20?AA[t]:t===EOS?'<eos>':'<pad>';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fileOf=(j,T)=>`${TRACES[j].k}_T${T}.json`;
+const tcode=t=>`<code>${esc(tname(t))}</code>`;
+const cache={};
+let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=0,curT=512,fps=8,ticket=0,COLS=0;
+
+// ---------------------------------------------------------------- colours resolved from the CSS tokens
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+function rgb(v){probe.style.color='';probe.style.color=v;const s=getComputedStyle(probe).color,m=s.match(/[\d.]+/g).map(Number);
+  return s.startsWith('color(')?[m[0]*255,m[1]*255,m[2]*255]:[m[0],m[1],m[2]]}
+const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+let C={};
+function colors(){
+  C={bg:rgb('var(--bg)'),ink:rgb('var(--ink)'),mute:rgb('var(--mute)'),blank:rgb('var(--blank)'),mint:rgb('var(--mint)'),deep:rgb('var(--deep)'),
+     cls:[rgb('var(--s1)'),rgb('var(--s2)'),rgb('var(--s3)')],ser:[rgb('var(--s1)'),rgb('var(--s2)'),rgb('var(--s3)'),rgb('var(--s4)')]};
+  C.dark=(0.2126*C.bg[0]+0.7152*C.bg[1]+0.0722*C.bg[2])<100;
+  // one blue ramp for posterior probability (palette steps 100..700); on dark the anchor flips
+  C.ramp=(C.dark?['#0c0d0d','#0e3d7e','#1b64be','#338ced','#84b9f3','#cce3fd']:['#ffffff','#cce3fd','#84b9f3','#338ced','#1b64be','#0e3d7e']).map(h=>[1,3,5].map(o=>parseInt(h.substr(o,2),16)));
+  C.ramp[0]=C.bg;
+}
+function rampAt(v){const r=C.ramp,x=Math.max(0,Math.min(1,v))*(r.length-1),i=Math.min(r.length-2,Math.floor(x));return mix(r[i],r[i+1],x-i)}
+const afHex=p=>AF.find(a=>p>a[0])[1];
+const settleRGB=st=>mix(C.mint,C.deep,Math.max(0,Math.min(1,1-(st-1)/D.K)));
+
+// ---------------------------------------------------------------- trace -> per-frame arrays
+function b64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+const P2=new Float32Array(256);for(let q=0;q<256;q++)P2[q]=(q/255)**2;
+function build(d){
+  const K=d.meta.steps,L=d.meta.seq_len,F=K+2,kap=d.meta.kappa;
+  const mq=b64(d.m),x0=b64(d.x0);
+  const lead=new Int16Array(F*L).fill(-1),nv=new Uint16Array(F*L),tie=new Uint8Array(F*L),ev=new Uint8Array(F*L);
+  const sigM=Array.from({length:L},()=>new Map()),bgM=Array.from({length:L},()=>new Map()),perPos=Array.from({length:L},()=>[]);
+  const reveals=new Array(F).fill(0),flips=new Array(F).fill(0),voted=new Array(F).fill(0),resets=new Array(F).fill(0),totV=new Array(F).fill(0),totBg=new Array(F).fill(0);
+  const posV=new Float64Array(L),posB=new Float64Array(L);let sumV=0,sumB=0;
+  for(let k=0;k<K;k++){
+    const f=k+1,touched=new Set(),rs=new Set(),S=d.sig[k],B=d.bg[k],R=d.rst[k];
+    for(const i of R){sigM[i].clear();bgM[i].clear();sumV-=posV[i];sumB-=posB[i];posV[i]=0;posB[i]=0;touched.add(i);rs.add(i);perPos[i].push([k,-1,0,2]);resets[f]++}
+    for(let j=0;j<B.length;j+=3){const i=B[j],t=B[j+1],c=B[j+2];bgM[i].set(t,(bgM[i].get(t)||0)+c);posV[i]+=c;posB[i]+=c;sumV+=c;sumB+=c;touched.add(i);perPos[i].push([k,t,c,1])}
+    for(let j=0;j<S.length;j+=3){const i=S[j],t=S[j+1],c=S[j+2];sigM[i].set(t,(sigM[i].get(t)||0)+c);posV[i]+=c;sumV+=c;touched.add(i);perPos[i].push([k,t,c,0])}
+    totV[f]=sumV;totBg[f]=sumB;
+    for(let i=0;i<L;i++){
+      const p=(f-1)*L+i,q=f*L+i,prev=lead[p];
+      if(!touched.has(i)){lead[q]=prev;nv[q]=nv[p];tie[q]=tie[p]}
+      else{
+        const tot=new Map(sigM[i]);for(const [t,c] of bgM[i])tot.set(t,(tot.get(t)||0)+c);
+        let best=-1,bc=0,n=0,nb=0;
+        for(const [t,c] of tot){n+=c;if(c>bc){bc=c;best=t;nb=1}else if(c===bc)nb++}
+        if(nb>1&&prev>=0&&tot.get(prev)===bc)best=prev;
+        lead[q]=best;nv[q]=n;tie[q]=nb>1?1:0;
+        if(rs.has(i))ev[q]=4;else if(best>=0&&prev<0)ev[q]=1;else if(best>=0&&best!==prev)ev[q]=3;
+        if(best>=0&&prev<0&&!rs.has(i))reveals[f]++;
+        if(best>=0&&prev>=0&&best!==prev)flips[f]++;
+      }
+      if(lead[q]>=0)voted[f]++;
+    }
+  }
+  const f=K+1;let finalChg=0;
+  for(let i=0;i<L;i++){
+    const prev=lead[K*L+i],q=f*L+i;lead[q]=d.x[i];nv[q]=nv[K*L+i];
+    if(prev<0){ev[q]=1;reveals[f]++}else if(prev!==d.x[i]){ev[q]=3;flips[f]++;finalChg++}
+    voted[f]++;
+  }
+  totV[f]=totV[K];totBg[f]=totBg[K];
+  const settle=new Int32Array(L);
+  for(let i=0;i<L;i++){let s=K+1;while(s-1>=1&&lead[(s-1)*L+i]===d.x[i])s--;settle[i]=s}
+  const x0p=new Float32Array((K+1)*L),ent=new Array(F).fill(0);
+  for(let k=0;k<=K;k++){let e=0;for(let i=0;i<L;i++){const o=(k*L+i)*V;x0p[k*L+i]=P2[mq[o+x0[k*L+i]]];let h=0,z=0;for(let v=0;v<V;v++){const p=P2[mq[o+v]];z+=p;if(p>0)h-=p*Math.log(p)}e+=h/z+Math.log(z)}ent[k]=e/L}
+  ent[K+1]=ent[K];
+  let nDiff=0,nReset=0;
+  for(let i=0;i<L;i++){let diff=false,rr=false;for(let ff=1;ff<=K;ff++){const t=lead[ff*L+i];if(t>=0&&t!==d.x[i])diff=true;if(ev[ff*L+i]===4)rr=true}nDiff+=diff?1:0;nReset+=rr?1:0}
+  const stop=d.x.findIndex(t=>t>=20),len=stop<0?L:stop;
+  const folds=d.folds.filter(o=>o.ptm!=null).sort((a,b)=>a.f-b.f);
+  return {d,K,L,F,kap,mq,x0,x0p,lead,nv,tie,ev,perPos,reveals,flips,voted,resets,totV,totBg,ent,settle,nDiff,nReset,finalChg,len,folds};
+}
+const pm=(k,i,v)=>P2[D.mq[(k*D.L+i)*V+v]];
+
+// ---------------------------------------------------------------- sequence grid
+function layoutSeq(force){
+  const W=$('seq').clientWidth,want=W>=700?40:W>=360?20:10;
+  if(!force&&want===COLS&&spans.length===D.L)return;
+  COLS=want;const L=D.L;let h='';
+  for(let r=0;r*COLS<L;r++){
+    h+=`<div class="row"><span class="rl">${r*COLS+1}</span>`;
+    for(let g=0;g<COLS/10;g++){const a=r*COLS+g*10;h+='<div class="grp">';for(let i=a;i<Math.min(a+10,L);i++)h+=`<span class="t" data-i="${i}"></span>`;h+='</div>'}
+    h+='</div>';
+  }
+  $('seq').innerHTML=h;spans=[...$('seq').querySelectorAll('.t')];render();
+}
+function render(){
+  if(!D)return;
+  const {K,L,lead,tie,ev,settle,x0,x0p}=D,f=frame,base=f*L,k=Math.min(f,K);
+  if(mode==='ev'){
+    for(let i=0;i<L;i++){const s=spans[i],t=lead[base+i],e=ev[base+i];
+      s.textContent=ch(t);s.style.opacity='';s.style.background='';s.style.color='';
+      s.className='t'+(t<0?' b':' k'+CLS[t])+(e===1?' n':'')+(e===3?' f':'')+(e===4?' r':'')+(tie[base+i]&&t>=0?' tie':'')+(i===sel?' sel':'')}
+  }else if(mode==='x0'){
+    const kp=f>0?Math.min(f-1,K):-1;
+    for(let i=0;i<L;i++){const s=spans[i],t=x0[k*L+i],p=x0p[k*L+i];
+      s.textContent=ch(t);s.style.opacity=(0.18+0.82*p).toFixed(2);s.style.background='';s.style.color='';
+      const chg=kp>=0&&f<=K&&x0[kp*L+i]!==t;
+      s.className='t k'+CLS[t]+(chg?' chg':'')+(i===sel?' sel':'')}
+  }else{
+    for(let i=0;i<L;i++){const s=spans[i],st=settle[i],t=D.d.x[i];
+      s.textContent=ch(t);s.style.opacity='';
+      if(st<=f){const c=settleRGB(st);s.style.background=hex(c);s.style.color=(0.2126*c[0]+0.7152*c[1]+0.0722*c[2])<140?'#ffffff':'#111214'}
+      else{s.style.background='';s.style.color=''}
+      s.className='t'+(st>f?' b':'')+(st===K+1&&lead[K*L+i]>=0?' r':'')+(i===sel?' sel':'')}
+  }
+  $('slider').value=f;
+  $('stepbig').textContent=f<=K?`Step ${f} / ${K}`:'Final decoding';
+  const lam=D.d.lam,tau=D.d.tau;
+  $('stepsub').textContent=f===0?'Λ = 0: no position has a vote yet':f<=K?`after ${f} updates: Λ = ${lam[f].toFixed(3)}, τ = ${tau[f].toFixed(3)}`:`x is sampled from m(N_K) (top-p ${D.d.meta.top_p})`;
+  const pc=v=>(100*v/L).toFixed(1)+'%',st=[
+    ['Positions with votes',pc(D.voted[f])],['Revealed this step',D.reveals[f]],['Leader changes this step',D.flips[f]],
+    ['Leader changes so far',D.flips.slice(0,f+1).reduce((a,b)=>a+b,0)],['Mean posterior entropy',D.ent[f].toFixed(3)+' nat'],
+    ['Votes per position',(D.totV[f]/L).toFixed(2)]];
+  if(D.kap>0)st.push(['κ background votes so far',D.totBg[f]]);
+  if(D.d.meta.corrector)st.push(['Positions reset this step',D.resets[f]]);
+  $('stats').innerHTML=st.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
+  drawCursor();kCursor();molFrame();ptmCursor();
+  if(sel>=0&&pframe)pframe();
+}
+
+// ---------------------------------------------------------------- space-time map
+let kGeom=null;
+function drawKymo(){
+  if(!D)return;
+  const {K,L,F,lead,settle,x0,x0p}=D,fig=$('kfig'),W=fig.clientWidth;if(!W)return;
+  const R=Math.min(F,360),H=Math.max(150,Math.min(Math.round(F*5),360)),cv=$('kcv');
+  fig.style.height=(H+30)+'px';cv.style.height=H+'px';cv.width=L;cv.height=R;
+  const ctx=cv.getContext('2d'),img=ctx.createImageData(L,R),px=img.data;
+  for(let r=0;r<R;r++){
+    const f0=Math.floor(r*F/R),f1=Math.max(f0,Math.floor((r+1)*F/R)-1);
+    for(let i=0;i<L;i++){
+      let c;
+      if(mode==='ev'){
+        const t=lead[f1*L+i];let chg=false;
+        for(let f=Math.max(1,f0);f<=f1&&!chg;f++){const a=lead[(f-1)*L+i],b=lead[f*L+i];if(a>=0&&b>=0&&a!==b)chg=true}
+        c=chg?C.ink:t<0?C.blank:t===EOS?C.mute:t===PAD?C.bg:C.cls[CLS[t]];
+      }else if(mode==='x0'){
+        const k=Math.min(f1,K),t=x0[k*L+i],p=x0p[k*L+i],b=t===EOS?C.mute:t===PAD?C.bg:C.cls[CLS[t]];c=mix(C.bg,b,0.15+0.85*p);
+      }else{const s=settle[i];c=f1>=s?settleRGB(s):C.blank}
+      const o=(r*L+i)*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=255;
+    }
+  }
+  ctx.putImageData(img,0,0);
+  const x0_=44,w=W-52,y0=6,X=i=>x0_+w*(i+0.5)/L,Y=f=>y0+H*(f+0.5)/F;kGeom={x0:x0_,w,y0,H,F,L,X,Y};
+  const yt=[0,Math.round(K/2),K],xt=[1,50,100,150,200,250].filter(v=>v<=L);
+  let o=yt.map(f=>`<text x="${x0_-6}" y="${Y(f)+4}" text-anchor="end">${f}</text>`).join('');
+  o+=xt.map(v=>`<text x="${X(v-1)}" y="${y0+H+16}" text-anchor="middle">${v}</text>`).join('');
+  o+=`<text x="${x0_-6}" y="${y0+H+16}" text-anchor="end">pos</text>`;
+  o+=`<line id="kcur" x1="${x0_}" x2="${x0_+w}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line id="ksel" y1="${y0}" y2="${y0+H}" stroke="var(--deep)" stroke-width="2" visibility="hidden"/>`;
+  $('ksvg').innerHTML=o;kCursor();
+  $('knote').textContent=({
+    ev:'Each row is one step (top: step 0; the last row is final decoding), each column one position. Colour = class of the leading token: blue hydrophobic, orange charged, aqua polar or small; grey = no votes yet, page colour = <pad>, mid-grey = <eos>; black = the leading token changed at that step.',
+    x0:`Each row is one step, each column one position. Colour = class of the posterior's most likely token x̂₀, faded by its probability (page colour = <pad>, mid-grey = <eos>). At step 0 no position has a vote, so every position gets the same input and the network predicts the same distribution everywhere (it has no absolute positions): here ${tname(x0[0])} with probability ${x0p[0].toFixed(2)}.${D.kap===0?' MDLM draws its first reveals from this distribution, so <pad> and <eos> land anywhere, also early in the sequence, and are never revised.':' PED\'s first votes come from it too, but later votes outweigh them.'}`,
+    ord:'Each row is one step, each column one position. A position takes its colour from the step after which its token never changes (dark = early, light = late); grey = not yet settled.'})[mode]+(F>R?` For T = ${K} one row covers about ${(F/R).toFixed(1)} steps.`:'')+' Click to jump to a position and step.';
+}
+function kCursor(){const c=$('kcur'),s=$('ksel');if(!c||!kGeom)return;const y=kGeom.Y(frame);c.setAttribute('y1',y);c.setAttribute('y2',y);
+  if(sel>=0){const x=kGeom.X(sel);s.setAttribute('x1',x);s.setAttribute('x2',x);s.setAttribute('visibility','visible')}else s.setAttribute('visibility','hidden')}
+function kAt(e){const r=$('ksvg').getBoundingClientRect(),g=kGeom;if(!g)return null;
+  const i=Math.floor((e.clientX-r.left-g.x0)/g.w*g.L),f=Math.floor((e.clientY-r.top-g.y0)/g.H*g.F);
+  return i<0||i>=g.L||f<0||f>=g.F?null:{i,f}}
+
+// ---------------------------------------------------------------- per-step chart (as the OWT page)
+let chartX=null;
+function drawChart(){
+  const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!D)return;
+  const {F,L,voted,reveals,flips}=D,ml=34,mr=8,top=8,h1=Math.round(H*0.38),gap=22,h2=H-top-h1-gap-18;
+  const x=k=>ml+(W-ml-mr)*k/(F-1);chartX=x;
+  const nb=Math.max(1,Math.min(F-1,Math.floor((W-ml-mr)/4))),bs=Math.ceil((F-1)/nb),bins=[];
+  for(let a=1;a<F;a+=bs){const b=Math.min(F-1,a+bs-1);let r=0,fl=0;for(let k=a;k<=b;k++){r+=reveals[k];fl+=flips[k]}bins.push([a,b,r,fl])}
+  const mx=Math.max(1,...bins.map(q=>Math.max(q[2],q[3]))),bw=Math.max(1,Math.min(12,(W-ml-mr)*bs/(F-1)*0.42));
+  const pts=voted.map((v,k)=>`${x(k).toFixed(1)},${(top+h1*(1-v/L)).toFixed(1)}`).join(' ');
+  const y2=top+h1+gap,yb=v=>y2+h2*(1-v/mx);
+  let out=`<polygon points="${ml},${top+h1} ${pts} ${x(F-1)},${top+h1}" fill="var(--mint)"/><polyline points="${pts}" fill="none" stroke="var(--deep)" stroke-width="1.5"/>`;
+  out+=`<line x1="${ml}" x2="${W-mr}" y1="${top+h1}" y2="${top+h1}" stroke="var(--rule)"/><text x="${ml-6}" y="${top+10}" text-anchor="end">1</text><text x="${ml-6}" y="${top+h1}" text-anchor="end">0</text>`;
+  for(const [a,b,r,fl] of bins){const c=(x(a)+x(b))/2;
+    if(r)out+=`<rect x="${(c-bw).toFixed(1)}" y="${yb(r).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2+h2-yb(r)).toFixed(1)}" fill="var(--mint)" stroke="var(--deep)" stroke-width=".5"/>`;
+    if(fl)out+=`<rect x="${c.toFixed(1)}" y="${yb(fl).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2+h2-yb(fl)).toFixed(1)}" fill="var(--ink)"/>`}
+  out+=`<line x1="${ml}" x2="${W-mr}" y1="${y2+h2}" y2="${y2+h2}" stroke="var(--rule)"/><text x="${ml-6}" y="${y2+10}" text-anchor="end">${mx}</text>`+(bs>1?`<text x="${ml+4}" y="${y2+10}">${bs} steps per bar</text>`:'');
+  const ticks=W<520?[0,F-1]:[0,Math.round((F-1)/4),Math.round((F-1)/2),Math.round(3*(F-1)/4),F-1];
+  out+=ticks.map(k=>`<text x="${x(k)}" y="${H-2}" text-anchor="middle">${k===F-1?'decode':k}</text>`).join('');
+  out+=`<line id="cur" y1="${top}" y2="${y2+h2}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+  s.innerHTML=out;drawCursor();
+}
+function drawCursor(){const c=$('cur');if(c&&chartX){c.setAttribute('x1',chartX(frame));c.setAttribute('x2',chartX(frame))}}
+
+// ---------------------------------------------------------------- structure (3Dmol.js)
+const MOL=new Promise(res=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/3Dmol/2.4.2/3Dmol-min.js';
+  s.onload=()=>res(window.$3Dmol||null);s.onerror=()=>res(null);document.head.appendChild(s)});
+let viewer=null,molCur=null,molView=null,molColor='plddt',molToken=0;
+function pdbOf(fd){
+  const A=D.d.atoms,out=[];let n=0,o=0;
+  for(let j=0;j<fd.seq.length;j++){
+    const rn=N3[AA.indexOf(fd.seq[j])],names=A[rn];
+    for(const nm of names){
+      const x=fd.xyz[o++]/10,y=fd.xyz[o++]/10,z=fd.xyz[o++]/10;n++;
+      out.push('ATOM  '+String(n).padStart(5)+' '+(nm.length<4?' '+nm.padEnd(3):nm)+' '+rn+' A'+String(j+1).padStart(4)+'    '+
+        x.toFixed(3).padStart(8)+y.toFixed(3).padStart(8)+z.toFixed(3).padStart(8)+'  1.00'+Number(fd.pl[j]).toFixed(2).padStart(6)+'          '+nm[0].padStart(2));
+    }
+  }
+  return out.join('\n')+'\nEND\n';
+}
+async function molInit(){
+  const M=await MOL;
+  if(!M){$('molnote').textContent='The 3D viewer (3Dmol.js, loaded from cdnjs) could not be loaded; the pTM chart below still works.';return}
+  try{viewer=M.createViewer($('mol'),{backgroundColor:hex(C.bg),antialias:true})}catch(e){viewer=null}
+  if(!viewer){$('molnote').textContent='This browser could not start the 3D viewer (WebGL is unavailable).';return}
+  if(D)molLoad();
+}
+function foldAt(f){let best=null;for(const o of D.folds){if(o.f<=f)best=o;else break}return best}
+function molStyle(){
+  if(!viewer||!molCur)return;
+  const fd=molCur,col=molColor==='plddt'?(a=>afHex(fd.pl[a.resi-1])):molColor==='settle'?(a=>hex(settleRGB(D.settle[a.resi-1]))):(a=>hex(C.cls[CLS[AA.indexOf(fd.seq[a.resi-1])]]));
+  viewer.setStyle({},{cartoon:{colorfunc:col}});
+  if(sel>=0&&sel<fd.seq.length){viewer.addStyle({resi:sel+1},{stick:{radius:0.25,color:hex(C.ink)}});viewer.addStyle({resi:sel+1,atom:'CA'},{sphere:{radius:1.1,color:hex(C.deep),opacity:0.85}})}
+  viewer.render();
+}
+function molShow(fd){
+  if(!viewer||fd===molCur)return;
+  if(molCur)molView=viewer.getView();
+  viewer.removeAllModels();molCur=fd;
+  if(fd){viewer.addModel(pdbOf(fd),'pdb');molStyle();if(molView)viewer.setView(molView);else{viewer.zoomTo();molView=viewer.getView()}}
+  viewer.render();
+}
+function molLoad(){   // new trace: frame the camera on the final structure first
+  if(!viewer)return;
+  molCur=null;molView=null;viewer.removeAllModels();
+  const fin=D.folds.length?D.folds[D.folds.length-1]:null;
+  if(fin){molShow(fin)}
+  molCur=fin;molFrame(true);
+}
+function molFrame(force){
+  if(!D)return;
+  const fd=foldAt(frame);
+  if(viewer&&(fd!==molCur||force)){if(force&&fd===molCur){molStyle()}else molShow(fd)}
+  const fin=D.folds[D.folds.length-1];
+  $('moltitle').textContent=fd?(fd.f===D.K+1?'Structure of the final sample':`Structure of x̂₀ at step ${fd.f}`):'Structure';
+  $('molnote').textContent=!fd?'No structure yet: x̂₀ is empty or shorter than 10 residues (at step 0 every position\'s most likely token is <pad>).':
+    `ESMFold: pTM ${fd.ptm.toFixed(3)}, mean pLDDT ${fd.plddt.toFixed(1)}, ${fd.seq.length} residues`+(fd.f!==frame&&frame<=D.K?` (folded at step ${fd.f}; the current step is ${frame})`:'')+
+    (fin&&fd!==fin?`. Final sample: pTM ${fin.ptm.toFixed(3)}.`:'.');
+}
+function molLegend(){
+  $('mollegend').innerHTML=molColor==='plddt'?`<span>pLDDT (AlphaFold bands):</span>`+[['> 90','#0053D6'],['70–90','#65CBF3'],['50–70','#FFDB13'],['< 50','#FF7D45']].map(([a,c])=>`<span><span class="k" style="background:${c};min-width:14px;height:12px"></span>${a}</span>`).join('')+'<span>the selected position is drawn as sticks with a ball on its Cα</span>'
+    :molColor==='settle'?`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span>`
+    :CLSN.map((n,j)=>`<span><span class="k k${j} t" style="height:14px;min-width:14px;cursor:default"></span>${n}</span>`).join('');
+}
+
+// pTM over the steps
+let ptmX=null;
+function drawPtm(){
+  const s=$('ptm'),W=s.clientWidth,H=s.clientHeight;if(!W||!D)return;
+  const {F,K,folds}=D,ml=30,mr=52,mt=8,mb=20,X=f=>ml+(W-ml-mr)*f/(F-1),Y=p=>mt+(H-mt-mb)*(1-p);ptmX=X;
+  let o=[0,0.5,1].map(q=>`<line x1="${ml}" x2="${W-mr}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--rule)"/><text x="${ml-6}" y="${Y(q)+4}" text-anchor="end">${q}</text>`).join('');
+  o+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(REAL_PTM)}" y2="${Y(REAL_PTM)}" stroke="var(--mute)" stroke-width="1"/><text x="${W-mr+6}" y="${Y(REAL_PTM)+4}">real 0.43</text>`;
+  if(folds.length){
+    o+=`<polyline points="${folds.map(q=>`${X(q.f).toFixed(1)},${Y(q.ptm).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if(folds.length<=80)o+=folds.map(q=>`<circle cx="${X(q.f).toFixed(1)}" cy="${Y(q.ptm).toFixed(1)}" r="4" fill="var(--s1)" stroke="var(--bg)" stroke-width="2"/>`).join('');
+  }
+  o+=[0,Math.round(K/2),K+1].map(f=>`<text x="${X(f)}" y="${H-4}" text-anchor="${f===K+1?'end':'middle'}">${f===K+1?'decode':f}</text>`).join('');
+  o+=`<line id="pcur" y1="${mt}" y2="${H-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+  s.innerHTML=o;ptmCursor();
+}
+function ptmCursor(){const c=$('pcur');if(c&&ptmX){c.setAttribute('x1',ptmX(frame));c.setAttribute('x2',ptmX(frame))}}
+
+// ---------------------------------------------------------------- the selected position
+let pframe=null,pdraw=null;
+function noDetail(){$('detail').innerHTML='<h2>No position selected</h2><p class="note">Click a cell of the sequence, a column of the space-time map or a residue of the structure.</p>';pframe=pdraw=null}
+function detail(i){
+  const {d,K,L,perPos,settle,lead,kap}=D,lam=d.lam,fin=d.x[i],ev=perPos[i];
+  // vote counts per token over frames 0..K (model + background), and the model / background split
+  const tot=Array.from({length:V},()=>new Float32Array(K+1)),sg=Array.from({length:V},()=>new Float32Array(K+1)),bgv=Array.from({length:V},()=>new Float32Array(K+1));
+  const cs=new Float32Array(V),cb=new Float32Array(V);
+  for(let f=1,e=0;f<=K;f++){
+    while(e<ev.length&&ev[e][0]===f-1){const [,t,c,kind]=ev[e];if(kind===2){cs.fill(0);cb.fill(0)}else if(kind===1)cb[t]+=c;else cs[t]+=c;e++}
+    for(let v=0;v<V;v++){sg[v][f]=cs[v];bgv[v][f]=cb[v];tot[v][f]=cs[v]+cb[v]}
+  }
+  const peak=v=>Math.max(...tot[v]);
+  const others=[...Array(V).keys()].filter(v=>v!==fin&&peak(v)>0).sort((a,b)=>peak(b)-peak(a)||a-b);
+  const shown=[fin,...others.slice(0,3)],rest=others.slice(3);
+  const cols=['var(--ink)','var(--s4)','var(--s5)','var(--s7)'],colOf=new Map(shown.map((t,j)=>[t,cols[j]]));
+  const lines=shown.map(t=>({t,name:tname(t),col:colOf.get(t),cnt:tot[t]}));
+  if(rest.length){const o=new Float32Array(K+1);for(const t of rest)for(let f=0;f<=K;f++)o[f]+=tot[t][f];lines.push({t:-1,name:`${rest.length} other${rest.length>1?'s':''}`,col:'var(--mute)',cnt:o,other:true})}
+  for(const l of lines){l.p=new Array(K+1).fill(null);if(!l.other)for(let f=0;f<=K;f++)l.p[f]=pm(f,i,l.t)}
+  const st=settle[i],stTxt=st<=K?`Unchanged from step ${st} on.`:lead[K*L+i]<0?'No votes until the last step; decided only at final decoding.':'Decided only at final decoding (differs from the leader of N_K).';
+  const nS=sg.reduce((a,s)=>a+s[K],0),nB=bgv.reduce((a,s)=>a+s[K],0),nR=ev.filter(e=>e[3]===2).length;
+  const topK=k=>[...Array(V).keys()].sort((a,b)=>pm(k,i,b)-pm(k,i,a)).slice(0,3).map(t=>`${tcode(t)} ${pm(k,i,t).toFixed(2)}`).join(', ');
+  const fnm=fin<20?` (${FULL[fin]}, ${CLSN[CLS[fin]]})`:'';
+  const where=i<D.len?`residue ${i+1} of ${D.len}`:i===D.len?'the end of the decoded sequence':'after the end of the decoded sequence';
+  const sw=l=>`<i style="background:${l.col}"${l.other?' class="dash"':''}></i>`;
+  const kinds=['model','background','reset'];
+  const rows={};for(const [k,t,c,kind] of ev){(rows[k]=rows[k]||[]).push(kind===2?'<b>reset</b>':`+${c}×${tcode(t)}${kind===1?' <span class="note">bg</span>':''}`)}
+  const ks=Object.keys(rows).map(Number).sort((a,b)=>a-b);
+  const body=ks.map(k=>`<tr><td class="num">${k+1}</td><td class="num">${lam[k].toFixed(2)}→${lam[k+1].toFixed(2)}</td><td>${rows[k].join(' ')}</td><td>${tcode(lead[(k+1)*L+i])}</td><td>${topK(k)}</td></tr>`).join('');
+  const mdl=D.kap===0;
+  $('detail').innerHTML=`<h2>Position ${i+1}: final ${tcode(fin)}${esc(fnm)}</h2>
+  <p>${esc(where[0].toUpperCase()+where.slice(1))}. ${esc(stTxt)} At step ${K}: ${nS+nB} ${nS+nB===1?'vote':'votes'} (${nS} drawn from the model's posterior${mdl?'':`, ${nB} κ background`})${nR?`, cleared by reset ${nR} ${nR===1?'time':'times'}`:''}. Posterior before final decoding: ${topK(K)}.</p>
+  <p class="pt">${kap>0?'Ballot at the current step: votes in N for each of the 22 tokens (bottom part drawn from m, light top part κ background; the grey line is the background expected per token, κΛ), and the posterior m the next votes are drawn from':'Ballot at the current step: MDLM reveals a position once, with a single vote that never changes; below, the posterior m it was drawn from'}</p>
+  <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes and posterior for every token at this position"></svg></div>
+  <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):tcode(l.t)}</span>`).join('')}${kap>0?'<span><i style="background:var(--mute);height:1px"></i>κΛ expected background per token</span>':''}</div>
+  <p class="pt">Vote counts over the steps${nR?' (drop when reset)':''}</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="Vote counts of each token at this position over the steps"></svg></div>
+  <p class="pt">Posterior m over all 22 tokens and every step (colour ∝ √m)</p><div class="pfig heat" id="pf2"><canvas id="pc2"></canvas><svg id="ps2" role="img" aria-label="Posterior of every token at this position over the steps"></svg></div>
+  <div class="ptip" id="ptip" hidden></div>
+  <details><summary>Vote history (${ks.length} ${ks.length===1?'step':'steps'} with votes)</summary><div class="scroll"><table class="hist"><thead><tr><th>Step</th><th>Λ</th><th>Votes this step</th><th>Leader after</th><th>m the votes were drawn from (top 3)</th></tr></thead><tbody>${body||'<tr><td colspan="5">This position received no votes on the grid</td></tr>'}</tbody></table></div></details>`;
+  const tip=$('ptip'),showTip=(e,html)=>{const box=$('detail').getBoundingClientRect();tip.innerHTML=html;tip.hidden=false;
+    tip.style.left=Math.max(4,Math.min(e.clientX-box.left+12,box.width-tip.offsetWidth-8))+'px';tip.style.top=(e.clientY-box.top+14)+'px'};
+  let X=null,bal=null;
+  // ballot: one column per token; votes above, posterior below, same column order
+  const drawBallot=()=>{
+    const s=$('ps0');if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+    const f=Math.min(frame,K),ml=30,mr=6,cw=(W-ml-mr)/V,bw=Math.min(18,cw*0.62),hv=H*0.48,mid=hv+24,hp=H-mid-6;
+    const ymax=Math.max(1,...Array.from({length:V},(_,v)=>peak(v))),Yv=c=>8+(hv-8)*(1-c/ymax),Yp=p=>mid+hp*(1-p);
+    let o=`<line x1="${ml}" x2="${W-mr}" y1="${hv}" y2="${hv}" stroke="var(--rule)"/><line x1="${ml}" x2="${W-mr}" y1="${mid+hp}" y2="${mid+hp}" stroke="var(--rule)"/>`;
+    o+=`<text x="${ml-6}" y="${Yv(ymax)+4}" text-anchor="end">${ymax}</text><text x="${ml-6}" y="${hv}" text-anchor="end">0</text><text x="${ml-6}" y="${mid+8}" text-anchor="end">m 1</text><text x="${ml-6}" y="${mid+hp}" text-anchor="end">0</text>`;
+    for(let v=0;v<V;v++){
+      const cx=ml+cw*(v+0.5),c=colOf.get(v)||'var(--mute)',a=sg[v][f],b=bgv[v][f],p=pm(f,i,v);
+      if(a>0)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yv(a).toFixed(1)}" width="${bw.toFixed(1)}" height="${(hv-Yv(a)).toFixed(1)}" fill="${c}"/>`;
+      if(b>0)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yv(a+b).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,Yv(a)-Yv(a+b)-(a>0?2:0)).toFixed(1)}" fill="${c}" fill-opacity=".35"/>`;
+      if(p>0.0005)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yp(p).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.5,mid+hp-Yp(p)).toFixed(1)}" fill="${c}"/>`;
+      o+=`<text x="${cx.toFixed(1)}" y="${hv+16}" text-anchor="middle" style="${v===fin?'fill:var(--ink);font-weight:700':''}">${esc(ch(v))}</text>`;
+    }
+    if(kap>0){const e=kap*lam[f];if(e<=ymax)o+=`<line x1="${ml}" x2="${W-mr}" y1="${Yv(e).toFixed(1)}" y2="${Yv(e).toFixed(1)}" stroke="var(--mute)"/>`}
+    s.innerHTML=o;bal={ml,cw};
+  };
+  pdraw=()=>{
+    const s1=$('ps1'),s2=$('ps2'),cv=$('pc2');if(!s1||!s2)return;
+    const W=s1.clientWidth,H1=s1.clientHeight,H2=s2.clientHeight;if(!W)return;
+    const ml=30,mr=W<360?8:92,mt=8,mb=20;X=f=>ml+(W-ml-mr)*f/(K+1);
+    const ymax=Math.max(1,...lines.map(l=>Math.max(...l.cnt))),Y1=c=>mt+(H1-mt-mb)*(1-c/ymax);
+    const yv=ymax>=4?[0,Math.round(ymax/2),ymax]:[0,ymax];
+    let o1=yv.map(q=>`<line x1="${ml}" x2="${X(K+1)}" y1="${Y1(q)}" y2="${Y1(q)}" stroke="var(--rule)"/><text x="${ml-6}" y="${Y1(q)+4}" text-anchor="end">${q}</text>`).join('');
+    if(kap>0){let p=`M${X(0)},${Y1(0)}`;for(let f=1;f<=K;f++)p+=`H${X(f)}V${Y1(Math.min(ymax,kap*lam[f]))}`;p+=`H${X(K+1)}`;o1+=`<path d="${p}" fill="none" stroke="var(--mute)" stroke-width="1"/>`}
+    for(const l of [...lines].reverse()){const a=l.cnt;let p=`M${X(0)},${Y1(a[0])}`;for(let f=1;f<=K;f++)p+=`H${X(f)}V${Y1(a[f])}`;p+=`H${X(K+1)}`;
+      o1+=`<path d="${p}" fill="none" stroke="${l.col}" stroke-width="2"${l.other?' stroke-dasharray="4 3"':''} stroke-linejoin="round"/>`}
+    if(mr>40){const lab=lines.map(l=>({l,y:Y1(l.cnt[K])})).sort((a,b)=>a.y-b.y);
+      for(let j=1;j<lab.length;j++)lab[j].y=Math.max(lab[j].y,lab[j-1].y+15);
+      if(lab.length){lab[lab.length-1].y=Math.min(lab[lab.length-1].y,H1-mb);for(let j=lab.length-2;j>=0;j--)lab[j].y=Math.min(lab[j].y,lab[j+1].y-15)}
+      o1+=lab.map(({l,y})=>`<rect x="${X(K+1)+4}" y="${y-1.5}" width="10" height="3" rx="1.5" fill="${l.col}"/><text x="${X(K+1)+18}" y="${y+4}" style="fill:var(--ink)">${esc(l.name.length>9?l.name.slice(0,8)+'…':l.name)} ${Math.round(l.cnt[K])}</text>`).join('')}
+    o1+=[0,Math.round(K/2),K].map(f=>`<text x="${X(f+0.5)}" y="${H1-4}" text-anchor="middle">${f}</text>`).join('');
+    o1+=`<line class="pc" y1="${mt}" y2="${H1-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line class="ph" y1="${mt}" y2="${H1-mb}" stroke="var(--mute)" visibility="hidden"/>`;
+    s1.innerHTML=o1;
+    // heat map: rows = tokens in alphabet order, columns = frames 0..K
+    const lw=22,hm={x:ml,w:W-ml-mr,y:4,h:H2-24};
+    cv.width=K+1;cv.height=V;const ctx=cv.getContext('2d'),img=ctx.createImageData(K+1,V);
+    for(let v=0;v<V;v++)for(let f=0;f<=K;f++){const c=rampAt(D.mq[(f*L+i)*V+v]/255),o=(v*(K+1)+f)*4;img.data[o]=c[0];img.data[o+1]=c[1];img.data[o+2]=c[2];img.data[o+3]=255}
+    ctx.putImageData(img,0,0);
+    Object.assign(cv.style,{left:hm.x+'px',top:hm.y+'px',width:(hm.w*(K+1)/(K+1))+'px',height:hm.h+'px',right:'auto',bottom:'auto'});
+    const rh=hm.h/V;let o2='';
+    for(let v=0;v<V;v++)o2+=`<text x="${ml-6}" y="${(hm.y+rh*(v+0.5)+3.5).toFixed(1)}" text-anchor="end" style="font:10px ui-monospace,Menlo,monospace;stroke-width:0;${v===fin?'fill:var(--ink);font-weight:700':''}">${esc(ch(v))}</text>`;
+    o2+=[0,Math.round(K/2),K].map(f=>`<text x="${hm.x+hm.w*(f+0.5)/(K+1)}" y="${H2-4}" text-anchor="middle">${f}</text>`).join('');
+    o2+=`<line class="pc2" y1="${hm.y}" y2="${hm.y+hm.h}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    s2.innerHTML=o2;s2.dataset.geo=JSON.stringify(hm);
+    drawBallot();pframe();
+  };
+  pframe=()=>{
+    if(!X)return;drawBallot();
+    const xx=frame<=K?X(frame+0.5):X(K+1);for(const c of $('detail').querySelectorAll('.pc')){c.setAttribute('x1',xx);c.setAttribute('x2',xx)}
+    const g=$('ps2')&&$('ps2').dataset.geo?JSON.parse($('ps2').dataset.geo):null;
+    if(g){const x2=g.x+g.w*(Math.min(frame,K)+0.5)/(K+1);for(const c of $('detail').querySelectorAll('.pc2')){c.setAttribute('x1',x2);c.setAttribute('x2',x2)}}
+  };
+  const s1=$('ps1'),s2=$('ps2'),s0=$('ps0');
+  const fAt1=e=>{const r=s1.getBoundingClientRect(),W=r.width,mr=W<360?8:92;return Math.max(0,Math.min(K,Math.floor((e.clientX-r.left-30)/(W-30-mr)*(K+1))))};
+  s1.addEventListener('pointermove',e=>{if(!X)return;const f=fAt1(e),xx=X(f+0.5);for(const h of $('detail').querySelectorAll('.ph')){h.setAttribute('x1',xx);h.setAttribute('x2',xx);h.setAttribute('visibility','visible')}
+    showTip(e,`<b>Step ${f}</b>, Λ = ${lam[f].toFixed(3)}<br>`+lines.map(l=>sw(l)+`${esc(l.name)}: ${Math.round(l.cnt[f])} ${Math.round(l.cnt[f])===1?'vote':'votes'}`+(l.other?'':`, m ${l.p[f].toFixed(3)}`)).join('<br>')+(kap>0?`<br>κΛ = ${(kap*lam[f]).toFixed(2)} expected background per token`:''))});
+  s1.addEventListener('pointerleave',()=>{tip.hidden=true;for(const h of $('detail').querySelectorAll('.ph'))h.setAttribute('visibility','hidden')});
+  s1.addEventListener('click',e=>{stop();setFrame(fAt1(e))});
+  s2.addEventListener('pointermove',e=>{const g=JSON.parse(s2.dataset.geo||'null');if(!g)return;const r=s2.getBoundingClientRect(),f=Math.floor((e.clientX-r.left-g.x)/g.w*(K+1)),v=Math.floor((e.clientY-r.top-g.y)/g.h*V);
+    if(f<0||f>K||v<0||v>=V){tip.hidden=true;return}showTip(e,`<b>Step ${f}</b>: m(${esc(tname(v))}) = ${pm(f,i,v).toFixed(3)}`)});
+  s2.addEventListener('pointerleave',()=>{tip.hidden=true});
+  s2.addEventListener('click',e=>{const g=JSON.parse(s2.dataset.geo||'null');if(!g)return;const r=s2.getBoundingClientRect();stop();setFrame(Math.max(0,Math.min(K,Math.floor((e.clientX-r.left-g.x)/g.w*(K+1)))))});
+  s0.addEventListener('pointermove',e=>{if(!bal)return;const r=s0.getBoundingClientRect(),v=Math.floor((e.clientX-r.left-bal.ml)/bal.cw);if(v<0||v>=V){tip.hidden=true;return}
+    const f=Math.min(frame,K),a=sg[v][f],b=bgv[v][f];showTip(e,`<b>${esc(tname(v))}</b>${v<20?` (${FULL[v]}, ${CLSN[CLS[v]]})`:''} at step ${f}<br>${a+b} ${a+b===1?'vote':'votes'}: ${a} from the model${mdl?'':`, ${b} κ background`}<br>m = ${pm(f,i,v).toFixed(3)}`)});
+  s0.addEventListener('pointerleave',()=>{tip.hidden=true});
+  pdraw();
+}
+
+// ---------------------------------------------------------------- selection, playback, loading
+function select(i){if(!D||i<0||i>=D.L)return;sel=i;detail(i);render();molStyle()}
+function setFrame(f){if(!D)return;frame=Math.max(0,Math.min(D.F-1,f));render()}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function play(){if(timer)return stop();if(frame>=D.F-1)frame=0;$('play').textContent='Pause';timer=setInterval(()=>{if(frame>=D.F-1)return stop();setFrame(frame+1)},Math.round(1000/fps))}
+function legend(){
+  const cls=CLSN.map((n,j)=>`<span><span class="k t k${j}">${'LKS'[j]}</span>${n}</span>`).join('');
+  $('legend').innerHTML=({
+    ev:cls+`<span><span class="k t k3">*</span>&lt;eos&gt;</span><span><span class="k t k4">·</span>&lt;pad&gt;</span><span><span class="k t b">&nbsp;</span>no votes yet</span><span><span class="k t k0 n">V</span>first vote this step</span><span><span class="k t f">A</span>leading token changed this step</span><span><span class="k t k0 r">I</span>cleared by reset this step</span><span><span class="k t k0 tie">L</span>tied vote counts</span>`,
+    x0:`<span>each position shows the argmax of the posterior m, faded by its probability</span>`+cls+`<span><span class="k t k0 chg">L</span>differs from the previous step's prediction</span>`,
+    ord:`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span><span><span class="k t r">dec</span>decided only at final decoding</span>`})[mode];
+}
+function texts(){
+  const {d,L,K}=D,m=d.meta,s=m.selection,pct=x=>(100*x/L).toFixed(1)+'%';
+  const late=D.flips.slice(Math.floor(0.75*K)+1,K+1).reduce((a,b)=>a+b,0),allF=D.flips.slice(1,K+1).reduce((a,b)=>a+b,0);
+  const fin=D.folds[D.folds.length-1],wf=s.wellformed;
+  const shape=wf?`It has ${D.len} residues, then <eos>`:`It is not well-formed: the decoded sequence stops at position ${D.len+1} (${tname(d.x[D.len])}), and residues follow later in the window`;
+  const rp=repeatOf(fin?fin.seq:'');
+  $('find').textContent=(D.nDiff===0?`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`:
+    `${D.nDiff} of the ${L} positions (${pct(D.nDiff)}) showed a token other than their final one at some point`+(D.nReset?`, and ${D.nReset} positions were cleared by reset at least once`:'')+`. ${late} of the ${allF} changes of leading token come in the last quarter of the steps, and final decoding changes ${D.finalChg} more.`)+
+    ` ${shape}`+(fin?`; ESMFold gives the final sample a pTM of ${fin.ptm.toFixed(2)}.`:'.')+
+    (rp?` Its sequence is a tandem repeat: the stretch ${rp[0]} occurs ${rp[1]} times, and repeats like this fold with high confidence.`:'');
+  const dev=m.device==='cuda'?'GPU':'CPU';
+  const gate=`one <eos> then only <pad>, ${40}–${254} residues, residue entropy ≥ ${s.ent_min} nats and no run of more than ${s.hp_max} identical residues (the 5th and 99th percentiles of real UniRef50 sequences)`;
+  const pick=s.rule==='filter'?`Picked for a readable structure, not at random: of ${s.pool} samples drawn on ${dev}, the ${s.n_filter} that pass the gate (${gate}) were folded with ESMFold and the one with the highest pTM was chosen (pTM ${s.ptm.toFixed(2)}; median of the ${s.n_folded} folded: ${s.pool_ptm_median.toFixed(2)}).`
+    :s.rule==='wellformed'?`Picked for a readable structure, not at random: of ${s.pool} samples drawn on ${dev}, none passes the full gate (${gate}); the ${s.n_wellformed} with a well-formed layout and 40–254 residues were folded and the one with the highest pTM chosen (pTM ${s.ptm.toFixed(2)}; median ${s.pool_ptm_median.toFixed(2)}).`
+    :`None of the ${s.pool} samples drawn on ${dev} is well-formed (one <eos> then only <pad>, 40–254 residues)${m.model==='mdlm'?`; MDLM rarely is at small T (0.1% at T = 16, 28% at T = 64 in the protein report)`:''}. Shown is the one whose residues before the first <eos>/<pad> fold with the highest pTM (${s.ptm.toFixed(2)}; median of the ${s.n_folded} folded: ${s.pool_ptm_median.toFixed(2)}).`;
+  $('meta').textContent=`${D.label} (${m.ckpt}, step ${m.step}), κ = ${m.kappa}, τ grid T = ${m.steps}, top-p ${m.top_p}${m.corrector?`, corrector ${m.corrector}`:''}, L = ${L}, Λ_max = ${m.lam_max.toFixed(2)}${m.model==='mdlm'?' (MDLM\'s sampling ε = 1e-5)':''}. `+pick+' Not one of the evaluation samples.';
+}
+function repeatOf(seq){   // most frequent 10-residue stretch, if it occurs at least 3 times
+  const c=new Map();let best=null;for(let i=0;i+10<=seq.length;i++){const k=seq.substr(i,10),n=(c.get(k)||0)+1;c.set(k,n);if(!best||n>best[1])best=[k,n]}
+  return best&&best[1]>=3?best:null}
+function defaultSel(){
+  const {K,L,ev,d}=D;let best=-1,bn=0;
+  for(let i=0;i<L;i++){let n=0;for(let f=1;f<=K+1;f++)if(ev[f*L+i]===3)n++;if(n>bn||(n===bn&&n>0&&i<D.len&&best>=D.len)){bn=n;best=i}}
+  return best>=0?best:Math.min(D.len,L-1);
+}
+function setup(){
+  frame=D.F-1;stop();sel=-1;pframe=pdraw=null;
+  $('slider').max=D.F-1;texts();layoutSeq(true);drawKymo();drawChart();drawPtm();molLoad();
+  select(defaultSel());
+}
+async function getJSON(url,label,my){
+  const r=await fetch(url);if(!r.ok)throw new Error(r.status);
+  if(!r.body||!r.body.getReader)return r.json();
+  const total=+r.headers.get('Content-Length')||0,rd=r.body.getReader(),chunks=[];let n=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);n+=value.length;
+    if(my===ticket)$('find').textContent=`Loading the ${label} trace: ${(n/1e6).toFixed(1)}${total?' / '+(total/1e6).toFixed(1):''} MB`}
+  const buf=new Uint8Array(n);let o=0;for(const c of chunks){buf.set(c,o);o+=c.length}
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+async function load(j,T){
+  stop();si=j;curT=T;const my=++ticket,f=fileOf(j,T),label=`${TRACES[j].label}, T=${T}`;
+  [...$('traces').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===j));
+  [...$('Ts').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.t===T));
+  try{if(!cache[f])cache[f]=build(await getJSON(f,label,my))}catch(e){console.error(e);if(my===ticket)$('find').textContent=`Could not load the ${label} trace.`;return}
+  if(my!==ticket)return;
+  D=cache[f];D.label=TRACES[j].label;setup();
+}
+$('traces').innerHTML=TRACES.map((t,j)=>`<button data-j="${j}" aria-pressed="false">${esc(t.label)}</button>`).join('');
+$('traces').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(+b.dataset.j,curT)});
+$('Ts').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(si,+b.dataset.t)});
+$('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fps=+b.dataset.fps;[...$('speed').children].forEach(x=>x.setAttribute('aria-pressed',x===b));if(timer){stop();play()}});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));legend();if(D){render();drawKymo()}});
+$('molcol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;molColor=b.dataset.c;[...$('molcol').children].forEach(x=>x.setAttribute('aria-pressed',x===b));molLegend();molStyle()});
+$('seq').addEventListener('click',e=>{const s=e.target.closest('.t');if(s&&D)select(+s.dataset.i)});
+$('slider').addEventListener('input',e=>{stop();setFrame(+e.target.value)});
+$('first').onclick=()=>{stop();setFrame(0)};$('last').onclick=()=>{stop();setFrame(D.F-1)};
+$('prev').onclick=()=>{stop();setFrame(frame-1)};$('next').onclick=()=>{stop();setFrame(frame+1)};
+$('play').onclick=()=>play();
+$('chart').addEventListener('click',e=>{if(!chartX||!D)return;const r=$('chart').getBoundingClientRect();stop();setFrame(Math.round((e.clientX-r.left-34)/(r.width-42)*(D.F-1)))});
+$('ptm').addEventListener('click',e=>{if(!ptmX||!D)return;const r=$('ptm').getBoundingClientRect();stop();setFrame(Math.round((e.clientX-r.left-30)/(r.width-82)*(D.F-1)))});
+const ktip=document.createElement('div');ktip.className='ptip';ktip.hidden=true;$('kfig').appendChild(ktip);
+$('ksvg').addEventListener('pointermove',e=>{if(!D)return;const a=kAt(e);if(!a){ktip.hidden=true;return}const {i,f}=a,t=D.lead[f*D.L+i],k=Math.min(f,D.K);
+  const val=mode==='ev'?`leader ${esc(tname(t))}${t>=0?` (${D.nv[f*D.L+i]} ${D.nv[f*D.L+i]===1?'vote':'votes'})`:''}`:mode==='x0'?`x̂₀ ${esc(tname(D.x0[k*D.L+i]))}, m ${D.x0p[k*D.L+i].toFixed(2)}`:`final ${esc(tname(D.d.x[i]))}, settles at ${D.settle[i]>D.K?'decode':'step '+D.settle[i]}`;
+  ktip.innerHTML=`<b>Position ${i+1}</b>, ${f>D.K?'final decoding':'step '+f}: ${val}`;ktip.hidden=false;
+  const r=$('kfig').getBoundingClientRect();ktip.style.left=Math.max(4,Math.min(e.clientX-r.left+12,r.width-ktip.offsetWidth-8))+'px';ktip.style.top=(e.clientY-r.top+14)+'px'});
+$('ksvg').addEventListener('pointerleave',()=>{ktip.hidden=true});
+$('ksvg').addEventListener('click',e=>{const a=kAt(e);if(!a)return;stop();sel=a.i;detail(a.i);molStyle();setFrame(a.f)});
+document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
+new ResizeObserver(()=>{if(D){drawChart();drawPtm()}}).observe($('fig'));
+new ResizeObserver(()=>{if(D){drawKymo();layoutSeq(false)}}).observe($('seq'));
+new ResizeObserver(()=>{if(pdraw)pdraw()}).observe($('detail'));
+new ResizeObserver(()=>{if(viewer){viewer.resize();viewer.render()}}).observe($('mol'));
+const recolor=()=>{colors();if(viewer){viewer.setBackgroundColor(hex(C.bg));molStyle()}if(D){render();drawKymo();if(pdraw)pdraw()}};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolor);
+new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+colors();legend();molLegend();noDetail();molInit();
+load(0,512);
+}
+</script>
+</body>
+</html>

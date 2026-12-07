@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LM1B generation replay: in preparation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--deep:light-dark(#0f5132,#b8f5d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font:700 clamp(28px,3.4vw,42px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+p{max-width:70ch;margin:0 0 8px;font-size:17px}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;font-size:14px;margin:0 0 16px}
+.crumbs a{color:var(--mute);text-decoration:none}
+.crumbs a:hover{color:var(--ink);text-decoration:underline}
+.crumbs a.home{color:var(--ink);font-weight:600;margin-right:6px}
+.crumbs a[aria-current=page]{color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<header class="band">
+  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/">QM9</a><a href="../owt/">OWT</a><a href="../lm1b/" aria-current="page">LM1B</a></nav>
+  <h1>LM1B: in preparation</h1>
+  <p>A step-by-step replay for One Billion Word sentences (128 BERT tokens) is being prepared.</p>
+  <p>Meanwhile, the <a href="../protein/">protein</a> and <a href="../owt/">OWT</a> replays are ready.</p>
+</header>
+</body>
+</html>
