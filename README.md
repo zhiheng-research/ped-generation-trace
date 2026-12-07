@@ -34,15 +34,16 @@ its samples were picked.
   vocabulary is small. The ballot shows the current step's votes, split into those the model drew and
   the κ background votes, against the expected background κΛ, together with the posterior m. Also
   shown: the vote counts over the steps, a 22 × T heat map of m, and the vote history.
-- **Samplers**: PED κ = 0.01 (τ-leaping), PED κ = 0.01 + reset σ = 0.04, and the protein MDLM run (remdm
-  code, EMA weights). MDLM goes through the same loop as a κ = 0 posterior: reveal_step on the τ grid
-  of LogLinear(0, −log 1e-5), which is MDLM's ancestral sampler on its uniform t grid. τ grid,
+- **Samplers**, in the page's order: PED κ = 0.01 + reset σ = 0.04, PED κ = 0.01 (τ-leaping), and MDM, the
+  protein masked-diffusion run trained with the MDLM code (remdm repository, EMA weights). MDM goes through
+  the same loop as a κ = 0 posterior: reveal_step on the τ grid of LogLinear(0, −log 1e-5), which is
+  MDLM's ancestral sampler on its uniform t grid. τ grid,
   T ∈ {16, 64, 512}, top-p 1.0, seed 0, final decode sampled from m(N_K).
 - **Which samples**: picked for a readable structure, not at random. For each setting, 64 samples were
   drawn on GPU with every step recorded. The gate is one `<eos>` then only `<pad>`, 40–254 residues,
   residue entropy ≥ 2.47 nats and longest homopolymer ≤ 7 (the last two are the 5th and 99th percentiles
   of real UniRef50 sequences). The samples that pass the gate were folded with ESMFold and the one with
-  the highest pTM is shown. MDLM at T = 16 has no well-formed sample, so the page shows the best-folding
+  the highest pTM is shown. MDM at T = 16 has no well-formed sample, so the page shows the best-folding
   residue prefix and says so.
 - **Files**: `<sampler>_T<T>.json`. `m` is base64 uint8 (T+1, 256, 22): the posterior at every step,
   sqrt-quantised, p = (q/255)². `x0` is base64 uint8 (T+1, 256): its exact argmax. `sig` and `bg` list,

@@ -181,9 +181,9 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
 <script>
 {
 const TRACES=[
-  {k:'ped_k0.01',label:'PED κ=0.01'},
-  {k:'ped_k0.01_reset0.04',label:'PED + reset σ=0.04'},
-  {k:'mdlm',label:'MDLM'}];
+  {k:'ped_k0.01_reset0.04',label:'PED κ = 0.01 + reset σ = 0.04'},
+  {k:'ped_k0.01',label:'PED κ = 0.01'},
+  {k:'mdlm',label:'MDM'}];
 const AA='ACDEFGHIKLMNPQRSTVWY',EOS=20,PAD=21,V=22;
 const CLS=[...AA].map(a=>'ACFILMVWY'.includes(a)?0:'DEKR'.includes(a)?1:2).concat([3,4]);
 const CLSN=['hydrophobic','charged','polar or small'];
@@ -353,7 +353,7 @@ function drawKymo(){
   $('ksvg').innerHTML=o;kCursor();
   $('knote').textContent=({
     ev:'Each row is one step (top: step 0; the last row is final decoding), each column one position. Colour = class of the leading token: blue hydrophobic, orange charged, aqua polar or small; grey = no votes yet, page colour = <pad>, mid-grey = <eos>; black = the leading token changed at that step.',
-    x0:`Each row is one step, each column one position. Colour = class of the posterior's most likely token x̂₀, faded by its probability (page colour = <pad>, mid-grey = <eos>). At step 0 no position has a vote, so every position gets the same input and the network predicts the same distribution everywhere (it has no absolute positions): here ${tname(x0[0])} with probability ${x0p[0].toFixed(2)}.${D.kap===0?' MDLM draws its first reveals from this distribution, so <pad> and <eos> land anywhere, also early in the sequence, and are never revised.':' PED\'s first votes come from it too, but later votes outweigh them.'}`,
+    x0:`Each row is one step, each column one position. Colour = class of the posterior's most likely token x̂₀, faded by its probability (page colour = <pad>, mid-grey = <eos>). At step 0 no position has a vote, so every position gets the same input and the network predicts the same distribution everywhere (it has no absolute positions): here ${tname(x0[0])} with probability ${x0p[0].toFixed(2)}.${D.kap===0?' MDM draws its first reveals from this distribution, so <pad> and <eos> land anywhere, also early in the sequence, and are never revised.':' PED\'s first votes come from it too, but later votes outweigh them.'}`,
     ord:'Each row is one step, each column one position. A position takes its colour from the step after which its token never changes (dark = early, light = late); grey = not yet settled.'})[mode]+(F>R?` For T = ${K} one row covers about ${(F/R).toFixed(1)} steps.`:'')+' Click to jump to a position and step.';
 }
 function kCursor(){const c=$('kcur'),s=$('ksel');if(!c||!kGeom)return;const y=kGeom.Y(frame);c.setAttribute('y1',y);c.setAttribute('y2',y);
@@ -497,7 +497,7 @@ function drawPtm(){
         sg.map(q=>`<circle cx="${X(q.f).toFixed(1)}" cy="${Y(q.ptm).toFixed(1)}" r="4" fill="${sr.col}" stroke="var(--bg)" stroke-width="2"/>`).join('')+'</g>';
     }
   }
-  $('ptmleg').innerHTML=`<span><i style="background:var(--s1)"></i>x̂₀</span>`+(D.foldsLead.length?`<span><i style="background:var(--ink)"></i>evidence leader${D.kap===0?' (for MDLM the same sequence as x̂₀)':''}</span>`:'');
+  $('ptmleg').innerHTML=`<span><i style="background:var(--s1)"></i>x̂₀</span>`+(D.foldsLead.length?`<span><i style="background:var(--ink)"></i>evidence leader${D.kap===0?' (for MDM the same sequence as x̂₀)':''}</span>`:'');
   o+=[0,Math.round(K/2),K+1].map(f=>`<text x="${X(f)}" y="${H-4}" text-anchor="${f===K+1?'end':'middle'}">${f===K+1?'decode':f}</text>`).join('');
   o+=`<line id="pcur" y1="${mt}" y2="${H-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
   s.innerHTML=o;ptmCursor();
@@ -536,7 +536,7 @@ function detail(i){
   const mdl=D.kap===0;
   $('detail').innerHTML=`<h2>Position ${i+1}: final ${tcode(fin)}${esc(fnm)}</h2>
   <p>${esc(where[0].toUpperCase()+where.slice(1))}. ${esc(stTxt)} At step ${K}: ${nS+nB} ${nS+nB===1?'vote':'votes'} (${nS} drawn from the model's posterior${mdl?'':`, ${nB} κ background`})${nR?`, cleared by reset ${nR} ${nR===1?'time':'times'}`:''}. Posterior before final decoding: ${topK(K)}.</p>
-  <p class="pt">${kap>0?'Ballot at the current step: votes in N for each of the 22 tokens (bottom part drawn from m, light top part κ background; the grey line is the background expected per token, κΛ), and the posterior m the next votes are drawn from':'Ballot at the current step: MDLM reveals a position once, with a single vote that never changes; below, the posterior m it was drawn from'}</p>
+  <p class="pt">${kap>0?'Ballot at the current step: votes in N for each of the 22 tokens (bottom part drawn from m, light top part κ background; the grey line is the background expected per token, κΛ), and the posterior m the next votes are drawn from':'Ballot at the current step: MDM reveals a position once, with a single vote that never changes; below, the posterior m it was drawn from'}</p>
   <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes and posterior for every token at this position"></svg></div>
   <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):tcode(l.t)}</span>`).join('')}${kap>0?'<span><i style="background:var(--mute);height:1px"></i>κΛ expected background per token</span>':''}</div>
   <p class="pt">Vote counts over the steps${nR?' (drop when reset)':''}</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="Vote counts of each token at this position over the steps"></svg></div>
@@ -641,8 +641,8 @@ function texts(){
   const gate=`one <eos> then only <pad>, ${40}–${254} residues, residue entropy ≥ ${s.ent_min} nats and no run of more than ${s.hp_max} identical residues (the 5th and 99th percentiles of real UniRef50 sequences)`;
   const pick=s.rule==='filter'?`Picked for a readable structure, not at random: of ${s.pool} samples drawn on ${dev}, the ${s.n_filter} that pass the gate (${gate}) were folded with ESMFold and the one with the highest pTM was chosen (pTM ${s.ptm.toFixed(2)}; median of the ${s.n_folded} folded: ${s.pool_ptm_median.toFixed(2)}).`
     :s.rule==='wellformed'?`Picked for a readable structure, not at random: of ${s.pool} samples drawn on ${dev}, none passes the full gate (${gate}); the ${s.n_wellformed} with a well-formed layout and 40–254 residues were folded and the one with the highest pTM chosen (pTM ${s.ptm.toFixed(2)}; median ${s.pool_ptm_median.toFixed(2)}).`
-    :`None of the ${s.pool} samples drawn on ${dev} is well-formed (one <eos> then only <pad>, 40–254 residues)${m.model==='mdlm'?`; MDLM rarely is at small T (0.1% at T = 16, 28% at T = 64 in the protein report)`:''}. Shown is the one whose residues before the first <eos>/<pad> fold with the highest pTM (${s.ptm.toFixed(2)}; median of the ${s.n_folded} folded: ${s.pool_ptm_median.toFixed(2)}).`;
-  $('meta').textContent=`${D.label} (${m.ckpt}, step ${m.step}), κ = ${m.kappa}, τ grid T = ${m.steps}, top-p ${m.top_p}${m.corrector?`, corrector ${m.corrector}`:''}, L = ${L}, Λ_max = ${m.lam_max.toFixed(2)}${m.model==='mdlm'?' (MDLM\'s sampling ε = 1e-5)':''}. `+pick+' Not one of the evaluation samples.';
+    :`None of the ${s.pool} samples drawn on ${dev} is well-formed (one <eos> then only <pad>, 40–254 residues)${m.model==='mdlm'?`; MDM rarely is at small T (0.1% at T = 16, 28% at T = 64 in the protein report)`:''}. Shown is the one whose residues before the first <eos>/<pad> fold with the highest pTM (${s.ptm.toFixed(2)}; median of the ${s.n_folded} folded: ${s.pool_ptm_median.toFixed(2)}).`;
+  $('meta').textContent=`${D.label} (${m.ckpt}, step ${m.step}), κ = ${m.kappa}, τ grid T = ${m.steps}, top-p ${m.top_p}${m.corrector?`, corrector ${m.corrector}`:''}, L = ${L}, Λ_max = ${m.lam_max.toFixed(2)}${m.model==='mdlm'?' (MDM\'s sampling ε = 1e-5)':''}. `+pick+' Not one of the evaluation samples.';
 }
 function repeatOf(seq){   // most frequent 10-residue stretch, if it occurs at least 3 times
   const c=new Map();let best=null;for(let i=0;i+10<=seq.length;i++){const k=seq.substr(i,10),n=(c.get(k)||0)+1;c.set(k,n);if(!best||n>best[1])best=[k,n]}
