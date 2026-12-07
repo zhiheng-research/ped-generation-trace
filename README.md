@@ -10,10 +10,11 @@ voting for, what the model predicts, and when each position settles.
 |---|---|---|
 | [`protein/`](protein/) | UniRef50 protein sequences, 256-token window | ready |
 | [`qm9/`](qm9/) | QM9 molecules, SMILES of 32 tokens | in preparation |
-| [`owt/`](owt/) | OpenWebText, 1024 GPT-2 tokens | ready |
+| [`owt/`](owt/) | OpenWebText, 1024 GPT-2 tokens, top-p 0.9 | ready |
+| [`owt2/`](owt2/) | OpenWebText, 1024 GPT-2 tokens, top-p 1.0 | ready |
 | [`lm1b/`](lm1b/) | One Billion Word sentences, 128 BERT tokens | in preparation |
 
-The root `index.html` links the four pages; each page links back. Every page is plain HTML/JS with no
+The root `index.html` links the pages; each page links back. Every page is plain HTML/JS with no
 build step and loads its JSON traces with `fetch`, so serve the folder instead of opening files from disk:
 
 ```bash
@@ -62,16 +63,26 @@ its samples were picked.
 - **Per-position detail**: click any token to see its vote counts and its posterior
   probabilities over the steps, plus the full vote history.
 - **Samplers**, in the page's order: PED κ = 1e-6 + reset σ = 0.04, PED κ = 1e-6 (τ-leaping), and MDM
-  (the official `kuleshov-group/mdlm-owt` checkpoint). All use the τ grid, T ∈ {64, 512},
-  top-p 0.9, sequence length 1024.
-- **Which samples**: the two PED traces at T = 512 were **picked for readability, not at random**. For each,
-  128 samples were drawn on GPU (κ = 1e-6, the same checkpoint for both), scored by GPT-2 Large perplexity
-  and unigram entropy, and the lowest-perplexity ones with entropy ≥ 5.0 were read; the one shown is a single
-  coherent document without invented quotes from real people. The page gives its perplexity, its rank and
-  the median of the 128. All other traces (T = 64, and MDM) are single random samples drawn on CPU.
+  (the official `kuleshov-group/mdlm-owt` checkpoint). All use the τ grid, top-p 0.9, sequence length 1024;
+  T ∈ {8, 16, 32, 64, 128, 256, 512} for PED, T ∈ {64, 512} for MDM.
+- **Which samples**: every PED trace is **picked for readability, not at random**. For each sampler and T, a
+  pool was drawn on GPU (κ = 1e-6, the same checkpoint for both samplers; 1024 samples at T = 8 and 16, 512 at
+  32, 256 at 64 and 128, 128 at 256 and 512), scored by GPT-2 Large perplexity and unigram entropy, and the
+  lowest-perplexity ones with entropy ≥ 5.0 were read; the one shown is a coherent document without invented
+  quotes from real people. The page gives its perplexity, its rank, the median of the pool, and how many
+  documents it spans if more than one. The MDM traces are single random samples drawn on CPU.
 - **Files**:
 
 | File | Contents |
 |---|---|
 | `owt/gpt2_byte_tokens.json` | The 344 GPT-2 tokens that are not valid UTF-8 on their own (pieces of characters such as curly quotes), as hex bytes, so the page can decode them together. |
-| `owt/<sampler>_T<T>_topp0.9_s0.json` | One trace: for every step, the posterior's top-k tokens and probabilities and its entropy at every position (`top_tok`, `top_p`, `ent`), and the change N<sub>k+1</sub> − N<sub>k</sub> as sparse (position, token, count) triples (`dpos`, `dtok`, `dcnt`); also the Λ and τ grids, the final tokens `x`, and a token-id → string table (GPT-2 tokenizer). |
+| `owt/<sampler>_T<T>_topp0.9_s0.json`, `owt2/<sampler>_T<T>_topp1.0_s0.json` | One trace: for every step, the posterior's top-k tokens and probabilities and its entropy at every position (`top_tok`, `top_p`, `ent`), and the change N<sub>k+1</sub> − N<sub>k</sub> as sparse (position, token, count) triples (`dpos`, `dtok`, `dcnt`); also the Λ and τ grids, the final tokens `x`, and a token-id → string table (GPT-2 tokenizer). |
+
+## OWT at top-p 1.0 (`owt2/`)
+
+The same page and file format as `owt/`, with sampling at top-p 1.0 (no truncation of the posterior) and the
+PED model of the larger background rate κ = 1e-5: PED κ = 1e-5 + reset σ = 0.04, PED κ = 1e-5, and MDM, all at
+T ∈ {8, 16, 32, 64, 128, 256, 512}. The PED traces are picked for readability in the same way (pool sizes as
+for `owt/`; PED at T = 256 from 512 samples), and the MDM traces are single random samples drawn on GPU.
+At top-p 1.0 and small T even the most readable samples are rough, and some span several documents; the
+page says so for each.
