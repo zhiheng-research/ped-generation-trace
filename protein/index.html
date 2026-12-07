@@ -31,6 +31,7 @@ h2{font:700 20px "Space Grotesk",sans-serif;margin:0 0 6px}
 .seg button{border:0;border-right:1px solid var(--ink);background:var(--bg);color:var(--ink);font:500 14px Inter,sans-serif;padding:0 14px;min-height:40px;cursor:pointer}
 .seg button:last-child{border-right:0}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:disabled{color:var(--mute);cursor:not-allowed}
 .seg.small button{min-height:32px;padding:0 10px;font-size:13px}
 button:focus-visible,input:focus-visible,.t:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px;align-items:center}
@@ -161,8 +162,9 @@ a:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
       <div class="mol" id="mol"></div>
       <div class="legend" id="mollegend" style="margin-top:8px"></div>
       <p class="note" id="molnote"></p>
-      <div class="pfig small" id="ptmfig" style="margin-top:6px"><svg id="ptm" role="img" aria-label="pTM of the folded x-hat-0 over the steps"></svg></div>
-      <p class="note">ESMFold pTM of x̂₀ (the posterior's most likely token at every position, cut at its first <code>*</code> or <code>·</code>) at the folded steps, and of the final sample at "decode". The grey line is the mean pTM of real UniRef50 sequences (0.43). Early on, x̂₀ is close to a homopolymer (mostly L) that ESMFold folds as one long helix, often with a high pTM; the number only means something once the votes have shaped the sequence. The viewer shows the latest folded step at or before the current one, superposed on the final structure. Click to jump to a step.</p>
+      <div class="plg" id="ptmleg"></div>
+      <div class="pfig small" id="ptmfig" style="margin-top:2px"><svg id="ptm" role="img" aria-label="pTM over the steps of the folded x-hat-0 and evidence leader"></svg></div>
+      <p class="note">The structure follows the view: the evidence leader (the leading token of N wherever a position has votes, x̂₀ at the others), x̂₀ (the posterior's most likely token at every position), or the final sample coloured by settle time. Sequences are cut at their first <code>*</code> or <code>·</code>, as samples are decoded, and are not folded below 10 residues (gaps in the lines). The chart gives the ESMFold pTM of both at the folded steps, and of the final sample at "decode". The grey line is the mean pTM of real UniRef50 sequences (0.43). Early on, x̂₀ is close to a homopolymer (mostly L) that ESMFold folds as one long helix, often with a high pTM; the number only means something once the votes have shaped the sequence. The viewer shows the latest folded step at or before the current one, superposed on the final structure. Click to jump to a step.</p>
     </section>
     <section class="detail" id="detail"></section>
   </div>
@@ -255,8 +257,11 @@ function build(d){
   let nDiff=0,nReset=0;
   for(let i=0;i<L;i++){let diff=false,rr=false;for(let ff=1;ff<=K;ff++){const t=lead[ff*L+i];if(t>=0&&t!==d.x[i])diff=true;if(ev[ff*L+i]===4)rr=true}nDiff+=diff?1:0;nReset+=rr?1:0}
   const stop=d.x.findIndex(t=>t>=20),len=stop<0?L:stop;
-  const folds=d.folds.filter(o=>o.ptm!=null).sort((a,b)=>a.f-b.f);
-  return {d,K,L,F,kap,mq,x0,x0p,lead,nv,tie,ev,perPos,reveals,flips,voted,resets,totV,totBg,ent,settle,nDiff,nReset,finalChg,len,folds};
+  const folds=d.folds.filter(o=>o.ptm!=null).sort((a,b)=>a.f-b.f),byF=new Map(d.folds.map(o=>[o.f,o]));
+  // structures of the evidence leader (leading token where a position has votes, x0 elsewhere, cut at the
+  // first <eos>/<pad>); `same` entries reuse x0's fold at that step
+  const foldsLead=(d.folds_lead||[]).map(o=>o.same?Object.assign({},byF.get(o.f)||{f:o.f,seq:''},{cut:o.cut,by:o.by,tok:o.tok}):o).sort((a,b)=>a.f-b.f);
+  return {d,K,L,F,kap,mq,x0,x0p,lead,nv,tie,ev,perPos,reveals,flips,voted,resets,totV,totBg,ent,settle,nDiff,nReset,finalChg,len,folds,foldsLead};
 }
 const pm=(k,i,v)=>P2[D.mq[(k*D.L+i)*V+v]];
 
@@ -395,39 +400,70 @@ async function molInit(){
   if(!viewer){$('molnote').textContent='This browser could not start the 3D viewer (WebGL is unavailable).';return}
   if(D)molLoad();
 }
-function foldAt(f){let best=null;for(const o of D.folds){if(o.f<=f)best=o;else break}return best}
+function foldAt(f,list){let best=null;for(const o of list){if(o.f<=f)best=o;else break}return best}
+function curFold(){   // the structure of the sequence the current view shows
+  if(mode==='ord')return D.folds.length?D.folds[D.folds.length-1]:null;
+  if(mode==='ev'&&D.foldsLead.length)return foldAt(frame,D.foldsLead);
+  return foldAt(frame,D.folds);
+}
 function molStyle(){
   if(!viewer||!molCur)return;
-  const fd=molCur,col=molColor==='plddt'?(a=>afHex(fd.pl[a.resi-1])):molColor==='settle'?(a=>hex(settleRGB(D.settle[a.resi-1]))):(a=>hex(C.cls[CLS[AA.indexOf(fd.seq[a.resi-1])]]));
+  const fd=molCur,grey=hex(C.blank),col=mode==='ord'?(a=>D.settle[a.resi-1]>frame?grey:hex(settleRGB(D.settle[a.resi-1])))
+    :molColor==='plddt'?(a=>afHex(fd.pl[a.resi-1])):molColor==='settle'?(a=>hex(settleRGB(D.settle[a.resi-1]))):(a=>hex(C.cls[CLS[AA.indexOf(fd.seq[a.resi-1])]]));
   viewer.setStyle({},{cartoon:{colorfunc:col}});
   if(sel>=0&&sel<fd.seq.length){viewer.addStyle({resi:sel+1},{stick:{radius:0.25,color:hex(C.ink)}});viewer.addStyle({resi:sel+1,atom:'CA'},{sphere:{radius:1.1,color:hex(C.deep),opacity:0.85}})}
   viewer.render();
 }
 function molShow(fd){
-  if(!viewer||fd===molCur)return;
+  const s=fd&&fd.xyz?fd:null;   // entries shorter than 10 residues were not folded
+  if(!viewer||s===molCur)return;
   if(molCur)molView=viewer.getView();
-  viewer.removeAllModels();molCur=fd;
-  if(fd){viewer.addModel(pdbOf(fd),'pdb');molStyle();if(molView)viewer.setView(molView);else{viewer.zoomTo();molView=viewer.getView()}}
+  viewer.removeAllModels();molCur=s;
+  if(s){viewer.addModel(pdbOf(s),'pdb');molStyle();if(molView)viewer.setView(molView);else{viewer.zoomTo();molView=viewer.getView()}}
   viewer.render();
 }
 function molLoad(){   // new trace: frame the camera on the final structure first
   if(!viewer)return;
   molCur=null;molView=null;viewer.removeAllModels();
   const fin=D.folds.length?D.folds[D.folds.length-1]:null;
-  if(fin){molShow(fin)}
-  molCur=fin;molFrame(true);
+  if(fin)molShow(fin);
+  molFrame(true);
 }
+let molKey='';
 function molFrame(force){
   if(!D)return;
-  const fd=foldAt(frame);
-  if(viewer&&(fd!==molCur||force)){if(force&&fd===molCur){molStyle()}else molShow(fd)}
-  const fin=D.folds[D.folds.length-1];
-  $('moltitle').textContent=fd?(fd.f===D.K+1?'Structure of the final sample':`Structure of x̂₀ at step ${fd.f}`):'Structure';
-  $('molnote').textContent=!fd?'No structure yet: x̂₀ is empty or shorter than 10 residues (at step 0 every position\'s most likely token is <pad>).':
-    `ESMFold: pTM ${fd.ptm.toFixed(3)}, mean pLDDT ${fd.plddt.toFixed(1)}, ${fd.seq.length} residues`+(fd.f!==frame&&frame<=D.K?` (folded at step ${fd.f}; the current step is ${frame})`:'')+
-    (fin&&fd!==fin?`. Final sample: pTM ${fin.ptm.toFixed(3)}.`:'.');
+  const fd=curFold(),K=D.K,fin=D.folds[D.folds.length-1],shown=fd&&fd.xyz?fd:null;
+  if(viewer){
+    const key=mode+(mode==='ord'?':'+D.settle.filter(s=>s<=frame).length:'');
+    if(shown!==molCur)molShow(fd);else if(force||key!==molKey)molStyle();
+    molKey=key;
+  }
+  const at=fd&&fd.f!==frame&&frame<=K?` (folded at step ${fd.f}; the current step is ${frame})`:'';
+  const tail=fin&&fd&&fd.f!==K+1?` Final sample: pTM ${fin.ptm.toFixed(3)}.`:'';
+  let title='Structure',note='';
+  if(mode==='ord'){
+    title='Final structure, by settle time';
+    note=fin?`The final sample (ESMFold pTM ${fin.ptm.toFixed(3)}), coloured like the sequence: by the step from which each position's token no longer changes`+(frame<=K?`; grey = not settled yet at step ${frame}.`:'.'):'';
+  }else if(mode==='ev'&&D.foldsLead.length){
+    if(fd&&fd.f===K+1)title='Structure of the final sample';
+    else if(fd)title=`Structure of the evidence leader at step ${fd.f}`;
+    const cut=!fd||fd.cut==null||fd.cut>=D.L?'':fd.by==='lead'?`; here ${tname(fd.tok)} leads at position ${fd.cut+1}`:`; here x̂₀ ends at position ${fd.cut+1}`;
+    note=!fd?'':fd.f===K+1?`ESMFold: pTM ${fd.ptm.toFixed(3)}, mean pLDDT ${fd.plddt.toFixed(1)}, ${fd.seq.length} residues.`
+      :shown?`ESMFold: pTM ${fd.ptm.toFixed(3)}, mean pLDDT ${fd.plddt.toFixed(1)}, ${fd.seq.length} residues${at}. The sequence is the leading token of N wherever a position has votes and x̂₀ at the others, cut at the first * or ·${cut}.${tail}`
+      :fd.by==='lead'?`No structure at step ${fd.f}: decoded now, the evidence would end the protein after ${fd.len} residues, because ${tname(fd.tok)} has the most votes at position ${fd.cut+1}. Such early stray votes stay in the lead until votes for a residue outnumber them.${tail}`
+      :`No structure at step ${fd.f}: the sequence (leading token where a position has votes, x̂₀ elsewhere) ends after ${fd.len} residues, where x̂₀ has ${tname(fd.tok)} at position ${fd.cut+1}.${tail}`;
+  }else{
+    if(fd)title=fd.f===K+1?'Structure of the final sample':`Structure of x̂₀ at step ${fd.f}`;
+    note=!fd?'No structure yet: x̂₀ is empty or shorter than 10 residues (at step 0 every position\'s most likely token is <pad>).':
+      `ESMFold: pTM ${fd.ptm.toFixed(3)}, mean pLDDT ${fd.plddt.toFixed(1)}, ${fd.seq.length} residues${at}.${tail}`;
+  }
+  $('moltitle').textContent=title;$('molnote').textContent=note;
+}
+function molButtons(){   // the settle-time view fixes the colouring
+  for(const b of $('molcol').children){b.disabled=mode==='ord';b.setAttribute('aria-pressed',mode==='ord'?'false':String(b.dataset.c===molColor))}
 }
 function molLegend(){
+  if(mode==='ord'){$('mollegend').innerHTML=`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late; grey = not settled yet</span>`;return}
   $('mollegend').innerHTML=molColor==='plddt'?`<span>pLDDT (AlphaFold bands):</span>`+[['> 90','#0053D6'],['70–90','#65CBF3'],['50–70','#FFDB13'],['< 50','#FF7D45']].map(([a,c])=>`<span><span class="k" style="background:${c};min-width:14px;height:12px"></span>${a}</span>`).join('')+'<span>the selected position is drawn as sticks with a ball on its Cα</span>'
     :molColor==='settle'?`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span>`
     :CLSN.map((n,j)=>`<span><span class="k k${j} t" style="height:14px;min-width:14px;cursor:default"></span>${n}</span>`).join('');
@@ -437,13 +473,22 @@ function molLegend(){
 let ptmX=null;
 function drawPtm(){
   const s=$('ptm'),W=s.clientWidth,H=s.clientHeight;if(!W||!D)return;
-  const {F,K,folds}=D,ml=30,mr=52,mt=8,mb=20,X=f=>ml+(W-ml-mr)*f/(F-1),Y=p=>mt+(H-mt-mb)*(1-p);ptmX=X;
+  const {F,K,folds}=D,ml=30,mr=64,mt=8,mb=20,X=f=>ml+(W-ml-mr)*f/(F-1),Y=p=>mt+(H-mt-mb)*(1-p);ptmX=X;
   let o=[0,0.5,1].map(q=>`<line x1="${ml}" x2="${W-mr}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--rule)"/><text x="${ml-6}" y="${Y(q)+4}" text-anchor="end">${q}</text>`).join('');
   o+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(REAL_PTM)}" y2="${Y(REAL_PTM)}" stroke="var(--mute)" stroke-width="1"/><text x="${W-mr+6}" y="${Y(REAL_PTM)+4}">real 0.43</text>`;
-  if(folds.length){
-    o+=`<polyline points="${folds.map(q=>`${X(q.f).toFixed(1)},${Y(q.ptm).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    if(folds.length<=80)o+=folds.map(q=>`<circle cx="${X(q.f).toFixed(1)}" cy="${Y(q.ptm).toFixed(1)}" r="4" fill="var(--s1)" stroke="var(--bg)" stroke-width="2"/>`).join('');
+  const ser=[{k:'x0',col:'var(--s1)',pts:folds},{k:'ev',col:'var(--ink)',pts:D.foldsLead}];
+  if(mode==='ev')ser.reverse();   // the current view's line on top
+  for(const sr of ser){
+    if(!sr.pts.length)continue;
+    const on=mode===sr.k||mode==='ord',segs=[];let cur=[];
+    for(const q of sr.pts){if(q.ptm!=null)cur.push(q);else if(cur.length){segs.push(cur);cur=[]}}
+    if(cur.length)segs.push(cur);
+    for(const sg of segs){
+      o+=`<g opacity="${on?1:0.35}"><polyline points="${sg.map(q=>`${X(q.f).toFixed(1)},${Y(q.ptm).toFixed(1)}`).join(' ')}" fill="none" stroke="${sr.col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`+
+        sg.map(q=>`<circle cx="${X(q.f).toFixed(1)}" cy="${Y(q.ptm).toFixed(1)}" r="4" fill="${sr.col}" stroke="var(--bg)" stroke-width="2"/>`).join('')+'</g>';
+    }
   }
+  $('ptmleg').innerHTML=`<span><i style="background:var(--s1)"></i>x̂₀</span>`+(D.foldsLead.length?`<span><i style="background:var(--ink)"></i>evidence leader${D.kap===0?' (for MDLM the same sequence as x̂₀)':''}</span>`:'');
   o+=[0,Math.round(K/2),K+1].map(f=>`<text x="${X(f)}" y="${H-4}" text-anchor="${f===K+1?'end':'middle'}">${f===K+1?'decode':f}</text>`).join('');
   o+=`<line id="pcur" y1="${mt}" y2="${H-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
   s.innerHTML=o;ptmCursor();
@@ -624,7 +669,7 @@ $('traces').innerHTML=TRACES.map((t,j)=>`<button data-j="${j}" aria-pressed="fal
 $('traces').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(+b.dataset.j,curT)});
 $('Ts').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(si,+b.dataset.t)});
 $('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fps=+b.dataset.fps;[...$('speed').children].forEach(x=>x.setAttribute('aria-pressed',x===b));if(timer){stop();play()}});
-$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));legend();if(D){render();drawKymo()}});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));legend();molButtons();molLegend();if(D){render();drawKymo();drawPtm();molFrame(true)}});
 $('molcol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;molColor=b.dataset.c;[...$('molcol').children].forEach(x=>x.setAttribute('aria-pressed',x===b));molLegend();molStyle()});
 $('seq').addEventListener('click',e=>{const s=e.target.closest('.t');if(s&&D)select(+s.dataset.i)});
 $('slider').addEventListener('input',e=>{stop();setFrame(+e.target.value)});
@@ -632,7 +677,7 @@ $('first').onclick=()=>{stop();setFrame(0)};$('last').onclick=()=>{stop();setFra
 $('prev').onclick=()=>{stop();setFrame(frame-1)};$('next').onclick=()=>{stop();setFrame(frame+1)};
 $('play').onclick=()=>play();
 $('chart').addEventListener('click',e=>{if(!chartX||!D)return;const r=$('chart').getBoundingClientRect();stop();setFrame(Math.round((e.clientX-r.left-34)/(r.width-42)*(D.F-1)))});
-$('ptm').addEventListener('click',e=>{if(!ptmX||!D)return;const r=$('ptm').getBoundingClientRect();stop();setFrame(Math.round((e.clientX-r.left-30)/(r.width-82)*(D.F-1)))});
+$('ptm').addEventListener('click',e=>{if(!ptmX||!D)return;const r=$('ptm').getBoundingClientRect();stop();setFrame(Math.round((e.clientX-r.left-30)/(r.width-94)*(D.F-1)))});
 const ktip=document.createElement('div');ktip.className='ptip';ktip.hidden=true;$('kfig').appendChild(ktip);
 $('ksvg').addEventListener('pointermove',e=>{if(!D)return;const a=kAt(e);if(!a){ktip.hidden=true;return}const {i,f}=a,t=D.lead[f*D.L+i],k=Math.min(f,D.K);
   const val=mode==='ev'?`leader ${esc(tname(t))}${t>=0?` (${D.nv[f*D.L+i]} ${D.nv[f*D.L+i]===1?'vote':'votes'})`:''}`:mode==='x0'?`x̂₀ ${esc(tname(D.x0[k*D.L+i]))}, m ${D.x0p[k*D.L+i].toFixed(2)}`:`final ${esc(tname(D.d.x[i]))}, settles at ${D.settle[i]>D.K?'decode':'step '+D.settle[i]}`;
