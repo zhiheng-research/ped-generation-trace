@@ -42,7 +42,7 @@ h1{font:500 clamp(32px,4vw,50px)/1.08 Newsreader,Georgia,"PingFang SC","Noto San
 <body>
 <header class="band" style="padding-bottom:20px">
   <h1>How Poisson Evidence Diffusion generates, step by step</h1>
-  <p class="lead">Replays of single samples, one sampling step at a time: which token each position is voting for, what the model predicts, and when each position settles, for PED, PED with a reset corrector, and MDLM. One page per dataset.</p>
+  <p class="lead">Replays of single samples, one sampling step at a time: which token each position is voting for, what the model predicts, and when each position settles, for PED with a reset corrector, PED, and MDM (masked diffusion). One page per dataset.</p>
 </header>
 <main class="band cards" style="padding-top:8px">
   <a class="card" href="protein/">
@@ -58,7 +58,7 @@ h1{font:500 clamp(32px,4vw,50px)/1.08 Newsreader,Georgia,"PingFang SC","Noto San
   <a class="card" href="owt/">
     <h2>OWT</h2>
     <p>OpenWebText documents of 1024 GPT-2 tokens. The text as it fills in, the model's prediction, the settle times, and the votes and posterior of any token over the steps.</p>
-    <p class="meta">PED κ = 1e-6 · PED + reset σ = 0.04 · MDLM · T = 64, 512</p>
+    <p class="meta">PED κ = 1e-6 + reset σ = 0.04 · PED κ = 1e-6 · MDM · T = 64, 512</p>
   </a>
   <a class="card soon" href="lm1b/">
     <h2>LM1B</h2>

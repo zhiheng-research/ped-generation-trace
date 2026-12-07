@@ -1,8 +1,8 @@
 # PED generation traces
 
-Step-by-step replays of how Poisson Evidence Diffusion (PED) generates single samples, next to PED with
-a reset corrector and MDLM: which token each position is voting for, what the model predicts, and when
-each position settles.
+Step-by-step replays of how Poisson Evidence Diffusion (PED) generates single samples: PED with a reset
+corrector, PED, and MDM (masked diffusion, MDLM checkpoints). Each shows which token each position is
+voting for, what the model predicts, and when each position settles.
 
 **Live site:** https://zhiheng-research.github.io/ped-generation-trace/
 
@@ -61,14 +61,14 @@ its samples were picked.
   - the settle time: the step after which each final token never changes.
 - **Per-position detail**: click any token to see its vote counts and its posterior
   probabilities over the steps, plus the full vote history.
-- **Samplers**: PED κ = 1e-6 (τ-leaping), PED κ = 1e-6 + reset σ = 0.04, and MDLM
+- **Samplers**, in the page's order: PED κ = 1e-6 + reset σ = 0.04, PED κ = 1e-6 (τ-leaping), and MDM
   (the official `kuleshov-group/mdlm-owt` checkpoint). All use the τ grid, T ∈ {64, 512},
   top-p 0.9, sequence length 1024.
 - **Which samples**: the two PED traces at T = 512 were **picked for readability, not at random**. For each,
   128 samples were drawn on GPU (κ = 1e-6, the same checkpoint for both), scored by GPT-2 Large perplexity
   and unigram entropy, and the lowest-perplexity ones with entropy ≥ 5.0 were read; the one shown is a single
   coherent document without invented quotes from real people. The page gives its perplexity, its rank and
-  the median of the 128. All other traces (T = 64, and MDLM) are single random samples drawn on CPU.
+  the median of the 128. All other traces (T = 64, and MDM) are single random samples drawn on CPU.
 - **Files**:
 
 | File | Contents |
