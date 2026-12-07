@@ -22,6 +22,7 @@ Poisson Evidence Diffusion (PED), next to PED with a reset corrector and MDLM.
 | File | Contents |
 |---|---|
 | `index.html` | The page. Plain HTML/JS, no build step. |
+| `gpt2_byte_tokens.json` | The 344 GPT-2 tokens that are not valid UTF-8 on their own (pieces of characters such as curly quotes), as hex bytes, so the page can decode them together. |
 | `<sampler>_T<T>_topp0.9_s0.json` | One trace: for every step, the posterior's top-k tokens and probabilities and its entropy at every position (`top_tok`, `top_p`, `ent`), and the change N<sub>k+1</sub> − N<sub>k</sub> as sparse (position, token, count) triples (`dpos`, `dtok`, `dcnt`); also the Λ and τ grids, the final tokens `x`, and a token-id → string table (GPT-2 tokenizer). |
 
 ## Running it locally

@@ -100,7 +100,7 @@ code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3p
 <main class="band grid" style="padding-top:8px">
   <section>
     <div class="galley" id="galley" aria-live="off"></div>
-    <p class="note">Click any token to see its vote history and posterior. Keyboard: space to play or pause, ← → to step.</p>
+    <p class="note">Click any token to see its vote history and posterior. Keyboard: space to play or pause, ← → to step. GPT-2 splits some characters, such as curly quotes, into several byte tokens: the character is drawn on the last of them, and the panel writes such tokens as bytes, e.g. ‹E2 80›.</p>
   </section>
   <aside class="side">
     <div>
@@ -143,7 +143,8 @@ const TX={
   legend:{ev:`<span><span class="k t b">&nbsp;&nbsp;</span>no votes yet</span><span><span class="k t n">new</span>first vote this step</span><span><span class="k t f">flip</span>leading token changed this step</span><span><span class="k t r">reset</span>cleared by reset this step</span><span><span class="k t tie">tie</span>tied vote counts</span>`,
     x0:`<span>each position shows the argmax of the posterior m, shaded by its probability</span><span><span class="k t chg">chg</span>differs from the previous step's prediction</span>`,
     ord:`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span><span><span class="k t r">dec</span>decided only at final decoding</span>`},
-  d_title:(i,t)=>`Position ${i}: final ${t}`,d_settle:s=>`Unchanged from step ${s} on`,d_noVoteEnd:'No votes until the last step; appears only at final decoding',d_decOnly:'Decided only at final decoding (differs from the leader of N_K)',
+  d_title:(i,t)=>`Position ${i}: final ${t}`,
+  d_frag:c=>c?` (a byte piece of a split character; the text shows “${c}” here)`:' (a byte piece of a split character, shown on a later token)',d_settle:s=>`Unchanged from step ${s} on`,d_noVoteEnd:'No votes until the last step; appears only at final decoding',d_decOnly:'Decided only at final decoding (differs from the leader of N_K)',
   d_sum:(K,tot,fin,k3,top)=>`. At step ${K}: ${tot} ${tot===1?'vote':'votes'} in total, ${fin} for the final token. Posterior top ${k3} before final decoding: ${top}`,
   d_c1:'Vote counts over the steps (drop to 0 when reset)',d_c2:k3=>`Probability of the same tokens under the posterior m (only the top ${k3} were recorded; gaps mean outside the top ${k3})`,
   a_ps1:'Vote counts of each token at this position',a_ps2:'Posterior probability of each token at this position',
@@ -156,6 +157,22 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const vis=s=>s.replace(/\n/g,'↵');
 const cache={};
+let HEX={};   // GPT-2 tokens that are not valid UTF-8 on their own: id -> hex bytes
+const HEXP=fetch('gpt2_byte_tokens.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
+const hexBytes=h=>{const b=new Uint8Array(h.length/2);for(let i=0;i<b.length;i++)b[i]=parseInt(h.substr(2*i,2),16);return b};
+function fragLabel(h){let s='',g=[];const fl=()=>{if(g.length){s+='‹'+g.join(' ')+'›';g=[]}};
+  for(const c of hexBytes(h)){if(c>=0x20&&c<0x7f){fl();s+=String.fromCharCode(c)}else g.push(c.toString(16).toUpperCase().padStart(2,'0'))}fl();return s}
+function joint(ids){   // display text per position; runs of byte-fragment tokens are decoded together,
+  const out=new Array(ids.length);let dec=null;   // each character on the token that completes it
+  for(let i=0;i<ids.length;i++){
+    const t=ids[i],h=t>=0?HEX[t]:undefined;
+    if(h===undefined){if(dec){out[i-1]+=dec.decode();dec=null}out[i]=t>=0?D.d.vocab[t]:null;continue}
+    if(!dec)dec=new TextDecoder('utf-8');
+    out[i]=dec.decode(hexBytes(h),{stream:true});
+  }
+  if(dec)out[ids.length-1]+=dec.decode();
+  return out;
+}
 let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=0,curT=512,fps=8,ticket=0;
 
 function build(d){
@@ -208,7 +225,7 @@ function setup(){
   const g=$('galley'),{d,L}=D;
   g.innerHTML=d.x.map((t,i)=>`<span class="t" data-i="${i}"></span>${d.vocab[t].includes('\n')?'<br>':''}`).join('');
   spans=[...g.querySelectorAll('.t')];
-  $('slider').max=D.F-1;
+  $('slider').max=D.F-1;D.fdisp=joint(d.x);
   frame=0;sel=-1;pdraw=pcur=null;texts();noDetail();
   render();drawChart();
 }
@@ -220,27 +237,30 @@ function texts(){
 }
 function noDetail(){$('detail').innerHTML=`<h2>${esc(tr().none_h)}</h2><p class="note">${esc(tr().none_p)}</p>`}
 
-function tokStr(t){return t>=0?D.d.vocab[t]:''}
+function tokStr(t){return t<0?'':HEX[t]!==undefined?fragLabel(HEX[t]):D.d.vocab[t]}
 function render(){
   const {d,K,L,lead,tie,ev,settle,post}=D,f=frame,base=f*L,x=d.x;
   if(mode==='ev'){
+    const disp=joint(lead.subarray(base,base+L));
     for(let i=0;i<L;i++){
       const s=spans[i],t=lead[base+i],e=ev[base+i];
-      s.textContent=vis(t>=0?tokStr(t):tokStr(x[i]));s.style.opacity='';s.style.background='';s.style.color='';
+      s.textContent=vis(t>=0?disp[i]:D.fdisp[i]);s.style.opacity='';s.style.background='';s.style.color='';
       s.className='t'+(t<0?' b':'')+(e===1?' n':'')+(e===3?' f':'')+(e===4?' r':'')+(tie[base+i]&&t>=0?' tie':'')+(i===sel?' sel':'');
     }
   }else if(mode==='x0'){
     const k=Math.min(f,K),P=post(k),Pp=f>0?post(Math.min(f-1,K)):null,k3=D.k3;
+    const ids=new Int32Array(L);for(let i=0;i<L;i++)ids[i]=P.top_tok[i*k3];
+    const disp=joint(ids);
     for(let i=0;i<L;i++){
-      const s=spans[i],t=P.top_tok[i*k3],p=P.top_p[i*k3];
-      s.textContent=vis(tokStr(t));s.style.opacity=(0.18+0.82*p).toFixed(2);s.style.background='';s.style.color='';
+      const s=spans[i],t=ids[i],p=P.top_p[i*k3];
+      s.textContent=vis(disp[i]);s.style.opacity=(0.18+0.82*p).toFixed(2);s.style.background='';s.style.color='';
       const chg=Pp&&f<=K&&Pp.top_tok[i*k3]!==t;
       s.className='t'+(chg?' chg':'')+(i===sel?' sel':'');
     }
   }else{
     for(let i=0;i<L;i++){
       const s=spans[i],st=settle[i],a=Math.round(100*(1-(st-1)/K));
-      s.textContent=vis(tokStr(x[i]));s.style.opacity='';
+      s.textContent=vis(D.fdisp[i]);s.style.opacity='';
       if(st<=f){s.style.background=`color-mix(in oklab,var(--deep) ${a}%,var(--mint))`;s.style.color=a>55?'var(--bg)':'var(--ink)'}
       else{s.style.background='';s.style.color=''}
       s.className='t'+(st>f?' b':'')+(st===K+1&&lead[K*L+i]>=0?' r':'')+(i===sel?' sel':'');
@@ -302,7 +322,7 @@ function detail(i){
   const tot=lines.reduce((a,l)=>a+l.cnt[K],0),finN=lines[0].cnt[K];
   const sw=l=>`<i style="background:${l.col}"${l.other?' class="dash"':''}></i>`;
   const th=tr().d_th(k3);
-  $('detail').innerHTML=`<h2>${tr().d_title(i,v(fin))}</h2><p>${esc(stTxt)}${tr().d_sum(K,tot,finN,k3,top(K))}</p>
+  $('detail').innerHTML=`<h2>${tr().d_title(i,v(fin))}</h2>${HEX[fin]!==undefined?`<p class="note">${esc(tr().d_frag(D.fdisp[i]))}</p>`:''}<p>${esc(stTxt)}${tr().d_sum(K,tot,finN,k3,top(K))}</p>
   <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):v(l.t)}</span>`).join('')}</div>
   <p class="pt">${esc(tr().d_c1)}</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="${esc(tr().a_ps1)}"></svg></div>
   <p class="pt">${esc(tr().d_c2(k3))}</p><div class="pfig small" id="pf2"><svg id="ps2" role="img" aria-label="${esc(tr().a_ps2)}"></svg></div>
@@ -367,7 +387,7 @@ async function load(j,T){
   stop();si=j;curT=T;const my=++ticket,f=fileOf(j,T),label=tr().labT(TRACES[j].label,T);
   [...$('traces').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===j));
   [...$('Ts').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.t===T));
-  try{if(!cache[f])cache[f]=build(await getJSON(f,label,my))}catch(e){if(my===ticket)fail();return}
+  try{HEX=await HEXP;if(!cache[f])cache[f]=build(await getJSON(f,label,my))}catch(e){if(my===ticket)fail();return}
   if(my!==ticket)return;
   D=cache[f];D.label=TRACES[j].label;setup();
 }
