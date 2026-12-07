@@ -106,7 +106,7 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
   <p class="sub" id="meta"></p>
   <div class="bar">
     <div class="seg" id="traces" role="group" aria-label="Sampler"></div>
-    <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="64" aria-pressed="false">T = 64</button><button data-t="512" aria-pressed="true">T = 512</button></div>
+    <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="8" aria-pressed="false">T = 8</button><button data-t="16" aria-pressed="false">16</button><button data-t="32" aria-pressed="false">32</button><button data-t="64" aria-pressed="false">64</button><button data-t="128" aria-pressed="false">128</button><button data-t="256" aria-pressed="false">256</button><button data-t="512" aria-pressed="true">512</button></div>
     <div class="seg" id="modes" role="group" aria-label="View">
       <button id="m-ev" data-m="ev" aria-pressed="true">Evidence leader (most votes in N)</button>
       <button id="m-x0" data-m="x0" aria-pressed="false">Model prediction x̂₀</button>
@@ -145,9 +145,9 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
 <script>
 {
 const TRACES=[
-  {k:'ped_k1e-6_reset0.04',label:'PED κ = 1e-6 + reset σ = 0.04'},
-  {k:'ped_k1e-6',label:'PED κ = 1e-6'},
-  {k:'mdlm',label:'MDM'}];
+  {k:'ped_k1e-6_reset0.04',label:'PED κ = 1e-6 + reset σ = 0.04',T:[8,16,32,64,128,256,512]},
+  {k:'ped_k1e-6',label:'PED κ = 1e-6',T:[8,16,32,64,128,256,512]},
+  {k:'mdlm',label:'MDM',T:[64,512]}];
 const TX={
   play:'Play',pause:'Pause',
   none_h:'No position selected',none_p:'Click a token on the left.',sep:', ',
@@ -407,7 +407,8 @@ async function getJSON(url,label,my){
 async function load(j,T){
   stop();si=j;curT=T;const my=++ticket,f=fileOf(j,T),label=tr().labT(TRACES[j].label,T);
   [...$('traces').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===j));
-  [...$('Ts').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.t===T));
+  [...$('Ts').children].forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.t===T);b.disabled=!TRACES[j].T.includes(+b.dataset.t)});
+  [...$('traces').children].forEach((b,i)=>{b.disabled=!TRACES[i].T.includes(T)});
   try{HEX=await HEXP;if(!cache[f])cache[f]=build(await getJSON(f,label,my))}catch(e){if(my===ticket)fail();return}
   if(my!==ticket)return;
   D=cache[f];D.label=TRACES[j].label;setup();
