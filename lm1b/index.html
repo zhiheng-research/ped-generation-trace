@@ -161,7 +161,7 @@ const TX={
   play:'Play',pause:'Pause',
   none_h:'No position selected',none_p:'Click a token on the left.',sep:', ',
   meta:(D,m,L)=>`${D.label} (${m.ckpt}, ${Math.round(m.step/1000)}k training steps), κ=${m.kappa>0&&m.kappa<1e-3?m.kappa.toExponential().replace(/\.?0*e/,'e').replace('e-','e-'):m.kappa}, τ grid T=${m.steps}, top-p ${Number(m.top_p).toFixed(1)}${m.corrector?`, corrector ${m.corrector}`:''}, L=${L}, Λ_max=${m.lam_max.toFixed(2)}. `+(m.selection
-    ?(s=>`Picked for readability, not at random: of ${s.pool} samples drawn on GPU, the ${s.eligible} with unigram entropy ≥ ${s.ent_min.toFixed(2)} (the 5th percentile of real LM1B text) were ranked by perplexity (GPT-2 Large on the decoded text), the lowest were read, and this one was picked as the most coherent, logically connected passage among them${nSegs(D)===1?'':`, though it spans ${nSegs(D)} [CLS] … [SEP] segments`}. Its perplexity is ${s.ppl.toFixed(1)}, ${ord(s.rank_eligible)} lowest of the ${s.eligible} (${ord(s.rank_by_ppl)} of all ${s.pool}; median of the ${s.pool}: ${s.pool_ppl_median.toFixed(1)}), entropy ${s.entropy.toFixed(2)}. Not one of the evaluation samples.`)(m.selection)
+    ?(s=>`Picked for readability, not at random: of ${s.pool} samples drawn on GPU, the ${s.eligible} with unigram entropy ≥ ${s.ent_min.toFixed(2)} (the 5th percentile of real LM1B text) were ranked by perplexity (GPT-2 Large on the decoded text), the lowest were read, and this one was picked as the most coherent, logically connected passage among them${nSegs(D)===1?'':`, though it spans ${nSegs(D)} [CLS] … [SEP] segments`}. Its perplexity is ${s.ppl.toFixed(1)}, ${ord(s.rank_eligible)} lowest of the ${s.eligible} (${ord(s.rank_by_ppl)} of all ${s.pool}; median of the ${s.pool}: ${s.pool_ppl_median.toFixed(1)}), entropy ${s.entropy.toFixed(2)}.`+(s.also_read?` ${s.also_read.map(a=>`A first pool of ${a.pool} samples (seed ${a.seed})`).join(' and ')} had been read before this pool was drawn.`:'')+` Not one of the evaluation samples.`)(m.selection)
     :`A single random sample (seed ${m.seed}, the first of a batch drawn on ${m.device === 'cuda' ? 'GPU' : m.device}), not one of the evaluation samples.`),
   find_none:L=>`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`,
   find:(L,n,pct,nr,all,late,fc)=>`${n} of the ${L} positions (${pct}) showed a token other than their final one at some point`+(nr?(nr===L?', and every position was cleared by reset at least once':`, and ${nr} positions were cleared by reset at least once`):'')+`. ${late} of the ${all} changes of leading token come in the last quarter of the steps, and final decoding changes ${fc} more.`,
@@ -192,7 +192,8 @@ const cache={};
 // after ( $ or an opening quote, inside it's / don't, non-cash, 3.9, 1,000, 10:30; [CLS] / [SEP] stand apart.
 const SPECIAL=new Set(['[CLS]','[SEP]','[PAD]','[MASK]','[UNK]']),NSB=new Set(['.',',','!','?',';',':',')',']','}','%']),
   NSA=new Set(['(','[','{','$','#','@']),CTR=new Set(['s','t','re','ve','ll','d','m']),CLO=new Set([',','.','!','?']),
-  TLD=new Set(['com','org','net','edu','gov','uk','co']);
+  TLD=new Set(['com','org','net','edu','gov','uk','co']),
+  SPEECH=new Set(['said','says','told','added','asked','according','wrote','noted','explained']);
 const alnum=t=>!!t&&!SPECIAL.has(t)&&/[\p{L}\p{N}]$/u.test(t);
 function detok(toks){
   const out=new Array(toks.length),opened=new Array(toks.length).fill(false);let q=false;
@@ -200,7 +201,8 @@ function detok(toks){
     const s=toks[i],p=i>0?toks[i-1]:null,pp=i>1?toks[i-2]:null,n=i+1<toks.length?toks[i+1]:null;
     let sp=i>0,disp=s;
     if(s==='"'){   // opening or closing: context first, alternation if unclear
-      opened[i]=p===null||SPECIAL.has(p)||NSA.has(p)||p===':'?true:CLO.has(p)||n===null||SPECIAL.has(n)||NSB.has(n)?false:!q;q=opened[i]}
+      opened[i]=p===null||SPECIAL.has(p)||NSA.has(p)||p===':'?true:n===null||SPECIAL.has(n)||NSB.has(n)?false
+        :CLO.has(p)?!(q||SPEECH.has(n)):!q;q=opened[i]}   // '... likely. "given' opens, '..., " said' closes
     if(SPECIAL.has(s)||SPECIAL.has(p)){}
     else if(s.startsWith('##')){disp=s.slice(2);sp=false}
     else if(s==='"')sp=opened[i]&&!NSA.has(p);

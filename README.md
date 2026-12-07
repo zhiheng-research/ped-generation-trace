@@ -101,7 +101,8 @@ sample fills all 128 positions, normally as one `[CLS] … [SEP]` span of a few 
   ancestral sampler on its uniform t grid). τ grid, top-p 1.0, T ∈ {8, 16, 32, 64, 128, 256, 512}, final
   decode sampled from m(N_K).
 - **Which samples**: every PED trace is **picked for readability, not at random**. For each sampler and T, a
-  pool was drawn on GPU (2048 samples at T ≤ 64, 1024 at T ≥ 128), scored by GPT-2 Large perplexity of the
+  pool was drawn on GPU (2048 samples at T ≤ 64, 1024 at T ≥ 128; PED + reset at T = 512 from a second pool of
+  4096, seed 1, drawn after the first pool of 1024 had been read), scored by GPT-2 Large perplexity of the
   decoded text and by unigram entropy, and the lowest-perplexity ones with entropy ≥ 4.18 (the 5th percentile
   of real LM1B text packed to 128 tokens) were read; the one shown is the most coherent, logically connected
   passage among those read, without invented quotes from real people. The page gives its perplexity, its
