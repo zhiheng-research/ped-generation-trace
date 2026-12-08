@@ -134,6 +134,13 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
 .stats dt,.stats dd,.ptip,.hist,.crumbs,.seq .rl{font-family:Inter,system-ui,sans-serif}
 .stats dd{font-weight:600;font-size:18px}
 .big{font:500 clamp(26px,2.6vw,34px)/1 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;font-variant-numeric:lining-nums tabular-nums}
+/* x-hat-0 drawn by the page: the fonts' web subsets have no combining circumflex (U+0302) or subscript zero
+   (U+2080), so browsers borrowed them from other fonts and misplaced them. A spacing circumflex (U+02C6) sits
+   centred over the x and the 0 is a <sub>. */
+.xh{white-space:nowrap}
+.xh .xb{position:relative}
+.xh .xb::before{content:"\02C6";position:absolute;left:0;right:0;text-align:center;top:-.18em;line-height:1}
+.xh sub{font-size:.66em;line-height:0;vertical-align:-.28em;margin-left:.03em}
 </style>
 </head>
 <body>
@@ -514,7 +521,9 @@ function drawVQ(){
   const M=D.d.mols,col=st=>st==='ok'?'var(--deep)':st==='chem'?'var(--mute)':'var(--blank)';
   let o='';
   for(const [arr,y,lab] of [[D.d.mx0,r0,'x̂₀'],[D.d.mlead,r1,'leader']]){
-    o+=`<text x="${ml-8}" y="${y+rh-2}" text-anchor="end">${lab}</text>`;
+    o+=lab==='x̂₀'   // SVG text cannot hold the .xh span: x, a lowered small 0, and a circumflex placed over the x
+      ?`<text x="${ml-8}" y="${y+rh-2}" text-anchor="end">x<tspan font-size="8.5" dy="3">0</tspan></text><text x="${ml-16.6}" y="${y+rh-2}" text-anchor="middle">ˆ</text>`
+      :`<text x="${ml-8}" y="${y+rh-2}" text-anchor="end">${lab}</text>`;
     for(let a=0;a<F;){let b=a;while(b+1<F&&M[arr[b+1]].st===M[arr[a]].st)b++;
       o+=`<rect x="${(ml+w*a).toFixed(1)}" y="${y}" width="${Math.max(1,w*(b-a+1)-(w>3?1:0)).toFixed(1)}" height="${rh}" fill="${col(M[arr[a]].st)}"/>`;a=b+1}
   }
@@ -755,6 +764,22 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolor);
 new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 colors();legend();molButtons();molLegend();noDetail();
 load(0,256);
+}
+</script>
+<script>
+{ // replace every x-hat-0 in the page text (static or written later) by .xh, see the CSS note
+  const PAT='x\u0302\u2080';
+  const mk=()=>{const s=document.createElement('span');s.className='xh';s.innerHTML='<span class="xb">x</span><sub>0</sub>';return s};
+  const fix=root=>{
+    if(root.nodeType===3){if(!root.nodeValue.includes(PAT))return;root=root.parentNode}
+    if(!root||root.nodeType!==1||root.closest('svg,script,style'))return;   // SVG text cannot hold HTML
+    const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),hits=[];
+    while(w.nextNode()){const n=w.currentNode;if(n.nodeValue.includes(PAT)&&!n.parentNode.closest('svg,script,style'))hits.push(n)}
+    for(const n of hits){const f=document.createDocumentFragment();n.nodeValue.split(PAT).forEach((t,i)=>{if(i)f.appendChild(mk());if(t)f.appendChild(document.createTextNode(t))});n.replaceWith(f)}
+  };
+  fix(document.body);
+  new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')fix(m.target);else for(const n of m.addedNodes)fix(n)}})
+    .observe(document.body,{childList:true,subtree:true,characterData:true});
 }
 </script>
 </body>
