@@ -83,7 +83,7 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 .mol{position:relative;height:340px;border-radius:6px;overflow:hidden;background:var(--bg);border:1px solid var(--rule)}
 .molhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-#moltitle{flex:1 1 100%}   /* the title keeps its own line, so its length never moves the buttons */
+
 .detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px}
 .detail p{margin:4px 0;font-size:14px}
 .plg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin:10px 0 2px}
@@ -107,7 +107,7 @@ details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
 code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{color:var(--mute);font-size:13px;margin:6px 0 0}
 /* two aligned rows: the sequence beside its structure, the run's history beside one position */
-.layout{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr);grid-template-areas:"seq mol" "hist detail";gap:24px 28px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-areas:"seq mol" "hist detail";gap:24px 28px;align-items:start}
 .seqbox{grid-area:seq;align-self:stretch;display:flex;flex-direction:column}
 .seqbox .legend{margin:2px 0 10px}
 .seqbox .seq{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between}   /* rows spread when the structure box is taller */
@@ -460,28 +460,20 @@ function molLoad(){   // new trace: frame the camera on the final structure firs
   molFrame(true);
 }
 let molKey='';
-function molTexts(f){   // title and note of the structure panel at frame f (no side effects)
+function molTexts(f){   // title and note of the structure panel at frame f (no side effects); kept short so the box stays low
   const fd=foldFor(f),K=D.K,fin=D.folds[D.folds.length-1],shown=fd&&fd.xyz?fd:null;
-  const at=fd&&fd.f!==f&&f<=K?` (folded at step ${fd.f}; the current step is ${f})`:'';
-  const tail=fin&&fd&&fd.f!==K+1?` Final sample: pTM ${fin.ptm.toFixed(3)}.`:'';
-  let title='Structure',note='';
-  if(mode==='ord'){
-    title='Final structure, by settle time';
-    note=fin?`The final sample (ESMFold pTM ${fin.ptm.toFixed(3)}), coloured like the sequence: by the step from which each position's token no longer changes`+(f<=K?`; grey = not settled yet at step ${f}.`:'.'):'';
-  }else if(mode==='ev'&&D.foldsLead.length){
-    if(fd&&fd.f===K+1)title='Structure of the final sample';
-    else if(fd)title=`Structure of the evidence leader at step ${fd.f}`;
-    const cut=!fd||fd.cut==null||fd.cut>=D.L?'':fd.by==='lead'?`; here ${tname(fd.tok)} leads at position ${fd.cut+1}`:`; here x̂₀ ends at position ${fd.cut+1}`;
-    note=!fd?'':fd.f===K+1?`ESMFold: pTM ${fd.ptm.toFixed(3)}, mean pLDDT ${fd.plddt.toFixed(1)}, ${fd.seq.length} residues.`
-      :shown?`ESMFold: pTM ${fd.ptm.toFixed(3)}, mean pLDDT ${fd.plddt.toFixed(1)}, ${fd.seq.length} residues${at}. The sequence is the leading token of N wherever a position has votes and x̂₀ at the others, cut at the first * or ·${cut}.${tail}`
-      :fd.by==='lead'?`No structure at step ${fd.f}: decoded now, the evidence would end the protein after ${fd.len} residues, because ${tname(fd.tok)} has the most votes at position ${fd.cut+1}. Such early stray votes stay in the lead until votes for a residue outnumber them.${tail}`
-      :`No structure at step ${fd.f}: the sequence (leading token where a position has votes, x̂₀ elsewhere) ends after ${fd.len} residues, where x̂₀ has ${tname(fd.tok)} at position ${fd.cut+1}.${tail}`;
-  }else{
-    if(fd)title=fd.f===K+1?'Structure of the final sample':`Structure of x̂₀ at step ${fd.f}`;
-    note=!fd?'No structure yet: x̂₀ is empty or shorter than 10 residues (at step 0 every position\'s most likely token is <pad>).':
-      `ESMFold: pTM ${fd.ptm.toFixed(3)}, mean pLDDT ${fd.plddt.toFixed(1)}, ${fd.seq.length} residues${at}.${tail}`;
+  const stats=o=>`pTM ${o.ptm.toFixed(2)}, mean pLDDT ${o.plddt.toFixed(1)}, ${o.seq.length} residues`;
+  let note='';
+  if(mode==='ord')note=fin?`Final sample: ${stats(fin)}`+(f<=K?`; grey = not settled yet at step ${f}.`:'.'):'';
+  else if(!fd)note=mode==='ev'?'Evidence leader: no structure yet.':'x̂₀: no structure yet (shorter than 10 residues).';
+  else if(fd.f===K+1)note=`Final sample: ${stats(fd)}.`;
+  else{
+    const who=mode==='ev'&&D.foldsLead.length?'Evidence leader':'x̂₀';
+    const cut=mode==='ev'&&fd.by==='lead'&&fd.cut!=null&&fd.cut<D.L?`${tname(fd.tok)} leads at position ${fd.cut+1}`:'';
+    note=shown?`${who} at step ${fd.f}: ${stats(fd)}`+(cut?`; cut where ${cut}.`:'.')
+      :`${who} at step ${fd.f}: no structure, the protein ends after ${fd.len} residues`+(cut?` (${cut}).`:'.');
   }
-  return [title,note];
+  return ['Structure',note];
 }
 function molFrame(force){
   if(!D)return;
