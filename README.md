@@ -84,14 +84,19 @@ sanitizes it.
 - **Samplers**, in the page's order: PED κ = 0.03 + reset σ = 0.04 and PED κ = 0.03 (τ-leaping), the same
   25k-step checkpoint (EMA weights), and MDM, the guidance-repository MDLM run of the QM9 report (EMA weights)
   through the same loop as a κ = 0 posterior (reveal_step on the τ grid of LogLinear(0, −log 1e-3), as in
-  the report). τ grid, T ∈ {8, 16, 32, 64, 128, 256} (the report's grid), top-p 1.0, β = 1, seed 0, final
-  decode sampled from m(N_K). Drawn on CPU; the traced sampler gives exactly the samples of the evaluation
-  code for the same seed and batch.
-- **Which samples**: the PED traces are **picked for a clear structure, not at random**: for each setting
-  128 samples were drawn, and one of the valid molecules that are not in QM9 was picked by eye (the page
-  names the counts and what the molecule has, e.g. an aromatic ring). The MDM traces are single random
-  samples (the first of a batch of 16), valid or not. Each page also quotes the valid share of the 2048
-  evaluation samples of the same setting.
+  the report). τ grid, T ∈ {8, 16, 32, 64, 128, 256} (the report's grid), top-p 1.0, β = 1, seed 1 (PED) or
+  0 (MDM), final decode sampled from m(N_K). Drawn on CPU; the traced sampler gives exactly the samples of
+  the evaluation code for the same seed and batch.
+- **Which samples**: the PED traces are **picked, not at random, so that the evidence leader spells a
+  molecule for much of the run**. With κ = 0.03 the background votes (V κ = 1.2 per unit of Λ, about as many
+  as the model's while Λ is small) keep the leader string of a typical sample from parsing until the last
+  steps: in the median sample it can be drawn at only 6–11% of the steps. So for each setting a pool was
+  drawn (8192 samples at T = 8, 4096 at T = 16 and 32, 2048 at T ≥ 64); among its valid molecules that are
+  not in QM9, the 8–40 whose leader string parses (can be drawn) at the most steps were short-listed, and one
+  was picked by eye for its rings and for the edits PED makes to the drawn molecule on the way. The page
+  names the pool, the counts, at how many steps this leader can be drawn against the pool's median, and
+  what the molecule has. The MDM traces are single random samples (the first of a batch of 16), valid or
+  not. Each page also quotes the valid share of the 2048 evaluation samples of the same setting.
 - **Files**: `qm9/<sampler>_T<T>.json`, the protein format (`m` is (T+1, 32, 40)) without folds, plus
   `mols` (one entry per distinct token row: SMILES `s`, status `st` = ok / chem / syn / empty, RDKit
   message and marked positions, 2D atoms and bonds superposed on the final molecule, position → atom and
