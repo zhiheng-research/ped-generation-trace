@@ -105,14 +105,14 @@ details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
 code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{color:var(--mute);font-size:13px;margin:6px 0 0}
 /* two aligned rows: the sequence beside its structure, the run's history beside one position */
-.layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-areas:"seq mol" "hist detail";gap:24px 28px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr);grid-template-areas:"seq mol" "hist detail";gap:24px 28px;align-items:start}
 .seqbox{grid-area:seq;align-self:stretch;display:flex;flex-direction:column}
 .seqbox .legend{margin:2px 0 10px}
 .seqbox .seq{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between}   /* rows spread when the structure box is taller */
 .seqbox .seq .row{margin:1.5px 0}   /* flex margins do not collapse: keep the 3px row gap */
 .seqbox>.note{padding-top:10px}
 .molbox{grid-area:mol;align-self:stretch;display:flex;flex-direction:column}
-.molbox .mol{height:auto;flex:1 1 auto;min-height:280px}
+.molbox .mol{height:auto;flex:1 1 auto;min-height:360px}
 .runcol{grid-area:hist}
 .layout>.detail{grid-area:detail}
 @media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"seq" "mol" "hist" "detail"}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -294,7 +294,7 @@ const pm=(k,i,v)=>P2[D.mq[(k*D.L+i)*V+v]];
 
 // ---------------------------------------------------------------- sequence grid
 function layoutSeq(force){
-  const W=$('seq').clientWidth,want=W>=700?40:W>=360?20:10;
+  const W=$('seq').clientWidth,want=W>=650?40:W>=360?20:10;   // 40 per row while a cell stays >= 13 px wide
   if(!force&&want===COLS&&spans.length===D.L)return;
   COLS=want;const L=D.L;let h='';
   for(let r=0;r*COLS<L;r++){
