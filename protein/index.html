@@ -104,7 +104,18 @@ details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
 .scroll{overflow-x:auto}
 code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{color:var(--mute);font-size:13px;margin:6px 0 0}
-@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* two aligned rows: the sequence beside its structure, the run's history beside one position */
+.layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-areas:"seq mol" "hist detail";gap:24px 28px;align-items:start}
+.seqbox{grid-area:seq;align-self:stretch;display:flex;flex-direction:column}
+.seqbox .legend{margin:2px 0 10px}
+.seqbox .seq{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between}   /* rows spread when the structure box is taller */
+.seqbox .seq .row{margin:1.5px 0}   /* flex margins do not collapse: keep the 3px row gap */
+.seqbox>.note{padding-top:10px}
+.molbox{grid-area:mol;align-self:stretch;display:flex;flex-direction:column}
+.molbox .mol{height:auto;flex:1 1 auto;min-height:280px}
+.runcol{grid-area:hist}
+.layout>.detail{grid-area:detail}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"seq" "mol" "hist" "detail"}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.seg button{padding:0 10px;font-size:13px}.box{padding:10px}.t{font-size:12px;height:22px}}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 .crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;font-size:14px;margin:0 0 16px}
@@ -145,7 +156,6 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
       <button data-m="ord" aria-pressed="false">Settle time</button>
     </div>
   </div>
-  <div class="legend" id="legend"></div>
 </header>
 <div class="strip" id="strip">
   <div class="ctl">
@@ -159,13 +169,20 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
   <div class="stepbox"><span class="big" id="stepbig">—</span><span class="note" id="stepsub" style="margin:0"></span></div>
   <div class="slide"><input type="range" id="slider" min="0" max="1" value="0" aria-label="Step"></div>
 </div>
-<main class="band grid" style="padding-top:20px">
-  <div class="col">
-    <section class="box">
-      <h2>The sequence</h2>
-      <div class="seq" id="seq" aria-live="off"></div>
-      <p class="note">One cell per position of the 256-token window, numbered from 1; <code>*</code> is <code>&lt;eos&gt;</code> and <code>·</code> is <code>&lt;pad&gt;</code>. Click a cell to follow that position. Keyboard: space to play or pause, ← → to step.</p>
-    </section>
+<main class="band layout" style="padding-top:20px">
+  <section class="box seqbox">
+    <h2>The sequence</h2>
+    <div class="legend" id="legend"></div>
+    <div class="seq" id="seq" aria-live="off"></div>
+    <p class="note">One cell per position of the 256-token window, numbered from 1; <code>*</code> is <code>&lt;eos&gt;</code> and <code>·</code> is <code>&lt;pad&gt;</code>. Click a cell to follow that position. Keyboard: space to play or pause, ← → to step.</p>
+  </section>
+  <section class="box molbox">
+    <div class="molhead"><h2 id="moltitle">Structure</h2><div class="seg small" id="molcol" role="group" aria-label="Structure colour"><button data-c="plddt" aria-pressed="true">pLDDT</button><button data-c="settle" aria-pressed="false">Settle time</button><button data-c="cls" aria-pressed="false">Residue class</button></div></div>
+    <div class="mol" id="mol"></div>
+    <div class="legend" id="mollegend" style="margin-top:8px"></div>
+    <p class="note" id="molnote"></p>
+  </section>
+  <div class="col runcol">
     <section class="box">
       <h2>The whole run at once</h2>
       <div class="kfig" id="kfig"><canvas id="kcv"></canvas><svg id="ksvg" role="img" aria-label="Space-time map: positions across, steps down"></svg></div>
@@ -177,18 +194,7 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
       <p class="note">Top: share of the 256 positions with at least one vote. Bottom: positions revealed (mint) and positions whose leading token changed (black) at each step; for large T one bar sums neighbouring steps (the number at top left is the axis maximum). Click to jump to a step.</p>
     </section>
   </div>
-  <div class="col">
-    <section class="box">
-      <div class="molhead"><h2 id="moltitle">Structure</h2><div class="seg small" id="molcol" role="group" aria-label="Structure colour"><button data-c="plddt" aria-pressed="true">pLDDT</button><button data-c="settle" aria-pressed="false">Settle time</button><button data-c="cls" aria-pressed="false">Residue class</button></div></div>
-      <div class="mol" id="mol"></div>
-      <div class="legend" id="mollegend" style="margin-top:8px"></div>
-      <p class="note" id="molnote"></p>
-      <div class="plg" id="ptmleg"></div>
-      <div class="pfig small" id="ptmfig" style="margin-top:2px"><svg id="ptm" role="img" aria-label="pTM over the steps of the folded x-hat-0 and evidence leader"></svg></div>
-      <p class="note">The structure follows the view: the evidence leader (the leading token of N wherever a position has votes, x̂₀ at the others), x̂₀ (the posterior's most likely token at every position), or the final sample coloured by settle time. Sequences are cut at their first <code>*</code> or <code>·</code>, as samples are decoded, and are not folded below 10 residues (gaps in the lines). The chart gives the ESMFold pTM of both at the folded steps, and of the final sample at "decode". The grey line is the mean pTM of real UniRef50 sequences (0.43). Early on, x̂₀ is close to a homopolymer (mostly L) that ESMFold folds as one long helix, often with a high pTM; the number only means something once the votes have shaped the sequence. The viewer shows the latest folded step at or before the current one, superposed on the final structure. Click to jump to a step.</p>
-    </section>
-    <section class="detail" id="detail"></section>
-  </div>
+  <section class="detail" id="detail"></section>
 </main>
 <script>
 {
@@ -329,7 +335,7 @@ function render(){
   if(D.kap>0)st.push(['κ background votes so far',D.totBg[f]]);
   if(D.d.meta.corrector)st.push(['Positions reset this step',D.resets[f]]);
   $('stats').innerHTML=st.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
-  drawCursor();kCursor();molFrame();ptmCursor();
+  drawCursor();kCursor();molFrame();
   if(sel>=0&&pframe)pframe();
 }
 
@@ -391,8 +397,8 @@ function drawChart(){
     if(r)out+=`<rect x="${(c-bw).toFixed(1)}" y="${yb(r).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2+h2-yb(r)).toFixed(1)}" fill="var(--mint)" stroke="var(--deep)" stroke-width=".5"/>`;
     if(fl)out+=`<rect x="${c.toFixed(1)}" y="${yb(fl).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2+h2-yb(fl)).toFixed(1)}" fill="var(--ink)"/>`}
   out+=`<line x1="${ml}" x2="${W-mr}" y1="${y2+h2}" y2="${y2+h2}" stroke="var(--rule)"/><text x="${ml-6}" y="${y2+10}" text-anchor="end">${mx}</text>`+(bs>1?`<text x="${ml+4}" y="${y2+10}">${bs} steps per bar</text>`:'');
-  const ticks=W<520?[0,F-1]:[0,Math.round((F-1)/4),Math.round((F-1)/2),Math.round(3*(F-1)/4),F-1];
-  out+=ticks.map(k=>`<text x="${x(k)}" y="${H-2}" text-anchor="middle">${k===F-1?'decode':k}</text>`).join('');
+  const KK=F-2,ticks=W<520?[0,F-1]:[0,Math.round(KK/4),Math.round(KK/2),Math.round(3*KK/4),F-1];   // step numbers; F-1 is final decoding
+  out+=ticks.map(k=>`<text x="${x(k)}" y="${H-2}" text-anchor="${k===F-1?'end':'middle'}">${k===F-1?'decode':k}</text>`).join('');
   out+=`<line id="cur" y1="${top}" y2="${y2+h2}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
   s.innerHTML=out;drawCursor();
 }
@@ -490,31 +496,6 @@ function molLegend(){
     :CLSN.map((n,j)=>`<span><span class="k k${j} t" style="height:14px;min-width:14px;cursor:default"></span>${n}</span>`).join('');
 }
 
-// pTM over the steps
-let ptmX=null;
-function drawPtm(){
-  const s=$('ptm'),W=s.clientWidth,H=s.clientHeight;if(!W||!D)return;
-  const {F,K,folds}=D,ml=30,mr=64,mt=8,mb=20,X=f=>ml+(W-ml-mr)*f/(F-1),Y=p=>mt+(H-mt-mb)*(1-p);ptmX=X;
-  let o=[0,0.5,1].map(q=>`<line x1="${ml}" x2="${W-mr}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--rule)"/><text x="${ml-6}" y="${Y(q)+4}" text-anchor="end">${q}</text>`).join('');
-  o+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(REAL_PTM)}" y2="${Y(REAL_PTM)}" stroke="var(--mute)" stroke-width="1"/><text x="${W-mr+6}" y="${Y(REAL_PTM)+4}">real 0.43</text>`;
-  const ser=[{k:'x0',col:'var(--s1)',pts:folds},{k:'ev',col:'var(--ink)',pts:D.foldsLead}];
-  if(mode==='ev')ser.reverse();   // the current view's line on top
-  for(const sr of ser){
-    if(!sr.pts.length)continue;
-    const on=mode===sr.k||mode==='ord',segs=[];let cur=[];
-    for(const q of sr.pts){if(q.ptm!=null)cur.push(q);else if(cur.length){segs.push(cur);cur=[]}}
-    if(cur.length)segs.push(cur);
-    for(const sg of segs){
-      o+=`<g opacity="${on?1:0.35}"><polyline points="${sg.map(q=>`${X(q.f).toFixed(1)},${Y(q.ptm).toFixed(1)}`).join(' ')}" fill="none" stroke="${sr.col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`+
-        sg.map(q=>`<circle cx="${X(q.f).toFixed(1)}" cy="${Y(q.ptm).toFixed(1)}" r="4" fill="${sr.col}" stroke="var(--bg)" stroke-width="2"/>`).join('')+'</g>';
-    }
-  }
-  $('ptmleg').innerHTML=`<span><i style="background:var(--s1)"></i>x̂₀</span>`+(D.foldsLead.length?`<span><i style="background:var(--ink)"></i>evidence leader${D.kap===0?' (for MDM the same sequence as x̂₀)':''}</span>`:'');
-  o+=[0,Math.round(K/2),K+1].map(f=>`<text x="${X(f)}" y="${H-4}" text-anchor="${f===K+1?'end':'middle'}">${f===K+1?'decode':f}</text>`).join('');
-  o+=`<line id="pcur" y1="${mt}" y2="${H-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
-  s.innerHTML=o;ptmCursor();
-}
-function ptmCursor(){const c=$('pcur');if(c&&ptmX){c.setAttribute('x1',ptmX(frame));c.setAttribute('x2',ptmX(frame))}}
 
 // ---------------------------------------------------------------- the selected position
 let pframe=null,pdraw=null;
@@ -666,7 +647,7 @@ function defaultSel(){
 }
 function setup(){
   frame=D.F-1;stop();sel=-1;pframe=pdraw=null;
-  $('slider').max=D.F-1;texts();layoutSeq(true);drawKymo();drawChart();drawPtm();molLoad();
+  $('slider').max=D.F-1;texts();layoutSeq(true);drawKymo();drawChart();molLoad();
   select(defaultSel());
 }
 async function getJSON(url,label,my){
@@ -690,7 +671,7 @@ $('traces').innerHTML=TRACES.map((t,j)=>`<button data-j="${j}" aria-pressed="fal
 $('traces').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(+b.dataset.j,curT)});
 $('Ts').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(si,+b.dataset.t)});
 $('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fps=+b.dataset.fps;[...$('speed').children].forEach(x=>x.setAttribute('aria-pressed',x===b));if(timer){stop();play()}});
-$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));legend();molButtons();molLegend();if(D){render();drawKymo();drawPtm();molFrame(true)}});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));legend();molButtons();molLegend();if(D){render();drawKymo();molFrame(true)}});
 $('molcol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;molColor=b.dataset.c;[...$('molcol').children].forEach(x=>x.setAttribute('aria-pressed',x===b));molLegend();molStyle()});
 $('seq').addEventListener('click',e=>{const s=e.target.closest('.t');if(s&&D)select(+s.dataset.i)});
 $('slider').addEventListener('input',e=>{stop();setFrame(+e.target.value)});
@@ -698,7 +679,6 @@ $('first').onclick=()=>{stop();setFrame(0)};$('last').onclick=()=>{stop();setFra
 $('prev').onclick=()=>{stop();setFrame(frame-1)};$('next').onclick=()=>{stop();setFrame(frame+1)};
 $('play').onclick=()=>play();
 $('chart').addEventListener('click',e=>{if(!chartX||!D)return;const r=$('chart').getBoundingClientRect();stop();setFrame(Math.round((e.clientX-r.left-34)/(r.width-42)*(D.F-1)))});
-$('ptm').addEventListener('click',e=>{if(!ptmX||!D)return;const r=$('ptm').getBoundingClientRect();stop();setFrame(Math.round((e.clientX-r.left-30)/(r.width-94)*(D.F-1)))});
 const ktip=document.createElement('div');ktip.className='ptip';ktip.hidden=true;$('kfig').appendChild(ktip);
 $('ksvg').addEventListener('pointermove',e=>{if(!D)return;const a=kAt(e);if(!a){ktip.hidden=true;return}const {i,f}=a,t=D.lead[f*D.L+i],k=Math.min(f,D.K);
   const val=mode==='ev'?`leader ${esc(tname(t))}${t>=0?` (${D.nv[f*D.L+i]} ${D.nv[f*D.L+i]===1?'vote':'votes'})`:''}`:mode==='x0'?`x̂₀ ${esc(tname(D.x0[k*D.L+i]))}, m ${D.x0p[k*D.L+i].toFixed(2)}`:`final ${esc(tname(D.d.x[i]))}, settles at ${D.settle[i]>D.K?'decode':'step '+D.settle[i]}`;
@@ -707,7 +687,7 @@ $('ksvg').addEventListener('pointermove',e=>{if(!D)return;const a=kAt(e);if(!a){
 $('ksvg').addEventListener('pointerleave',()=>{ktip.hidden=true});
 $('ksvg').addEventListener('click',e=>{const a=kAt(e);if(!a)return;stop();sel=a.i;detail(a.i);molStyle();setFrame(a.f)});
 document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
-new ResizeObserver(()=>{if(D){drawChart();drawPtm()}}).observe($('fig'));
+new ResizeObserver(()=>{if(D)drawChart()}).observe($('fig'));
 new ResizeObserver(()=>{if(D){drawKymo();layoutSeq(false)}}).observe($('seq'));
 new ResizeObserver(()=>{if(pdraw)pdraw()}).observe($('detail'));
 new ResizeObserver(()=>{if(viewer){viewer.resize();viewer.render()}}).observe($('mol'));
