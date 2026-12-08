@@ -3,39 +3,754 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QM9 generation replay: in preparation</title>
+<title>QM9 generation replay</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400..600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--deep:light-dark(#0f5132,#b8f5d0)}
+/* VOICE work: a lab notebook figure, dense and exact; sibling of the protein replay page
+   IDEA a SMILES string that fills in as evidence arrives: one cell per token position, a space-time map of
+        the whole run, and the molecule the string currently spells
+   COLOUR white / black; token kind in the first three chart slots (blue atom, orange bond or ring closure,
+          aqua branch); a deep-green ring for "new this step", inverted ink for "changed its token";
+          heteroatom labels N blue, O red, F green; one blue ramp for posterior probability
+   TYPE Newsreader for titles and text, Inter for controls and figures in tiles, monospace for tokens
+   LAYOUT laptop: sticky playback strip; string, space-time map and step charts left, molecule and the
+          selected position right; phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--rule:light-dark(#dcdedd,#2c2f2e);--blank:light-dark(#e4e6e5,#262928);--mint:light-dark(#b8f5d0,#1f6b47);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f6f7f6,#151716);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s7:light-dark(#6a4ce2,#9887ef);--eN:light-dark(#257de0,#338ced);--eO:light-dark(#ec4647,#eb6263);--eF:light-dark(#008a17,#00a888)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box}
+*{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,"PingFang SC","Noto Sans CJK SC",sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
-h1{font:700 clamp(28px,3.4vw,42px)/1.05 Newsreader,Inter,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
-p{max-width:70ch;margin:0 0 8px;font-size:17px}
-a{color:inherit}
-a:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+h1{font:700 clamp(28px,3.4vw,42px)/1.05 Newsreader,Inter,sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+h2{font:700 20px Newsreader,sans-serif;margin:0 0 6px}
+.find{margin:0;max-width:78ch;font-size:17px}
+.sub{color:var(--mute);font-size:14px;margin:6px 0 0;max-width:110ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--ink);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--ink);background:var(--bg);color:var(--ink);font:500 14px Inter,sans-serif;padding:0 14px;min-height:40px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:disabled{color:var(--mute);cursor:not-allowed}
+.seg.small button{min-height:32px;padding:0 10px;font-size:13px}
+button:focus-visible,input:focus-visible,.t:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px;align-items:center}
+.legend .k{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:20px;padding:0 4px;border-radius:3px;margin-right:4px;color:var(--ink);font:600 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;vertical-align:middle}
+.ramp{display:inline-block;width:90px;height:12px;border-radius:2px;vertical-align:middle;background:linear-gradient(90deg,var(--deep),var(--mint))}
+.strip{position:sticky;top:0;z-index:5;background:var(--bg);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:8px max(4vw,16px);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctl>button{min-width:44px;min-height:44px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);font:600 16px Inter,sans-serif;cursor:pointer}
+.ctl>button.play{background:var(--ink);color:var(--bg);padding:0 16px}
+.stepbox{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;min-width:16ch}
+.big{font:700 clamp(24px,2.4vw,32px)/1 Newsreader,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.slide{flex:1 1 260px}
+input[type=range]{width:100%;accent-color:var(--deep);height:28px;margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;align-items:start}
+.col{display:flex;flex-direction:column;gap:22px}
+.box{border:1px solid var(--rule);border-radius:8px;padding:14px 16px}
+.seq .row{display:flex;gap:8px;align-items:center;margin:3px 0}
+.seq .rl{flex:0 0 26px;text-align:right;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.seq .grp{flex:1 1 0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+.t{display:flex;align-items:center;justify-content:center;height:34px;border-radius:3px;font:600 15px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;cursor:pointer;color:var(--ink);transition:background-color .15s;white-space:nowrap;overflow:hidden}
+.t.lg{font-size:11px;letter-spacing:-.03em}
+.t.k0{background:color-mix(in oklab,var(--s1) 30%,var(--bg))}
+.t.k1{background:color-mix(in oklab,var(--s2) 32%,var(--bg))}
+.t.k2{background:color-mix(in oklab,var(--s3) 30%,var(--bg))}
+.t.k3{box-shadow:inset 0 0 0 1.5px var(--ink);font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.03em}
+.t.k4{color:var(--mute)}
+.t.k5{color:var(--mute);font:italic 500 11px/1 Inter,system-ui,sans-serif}
+.t.b{background:var(--blank);color:transparent}
+.t.n{box-shadow:inset 0 0 0 2.5px var(--deep)}
+.t.f{background:var(--ink)!important;color:var(--bg)}
+.t.r{outline:1.5px dashed var(--ink);outline-offset:-1px}
+.t.tie{text-decoration:underline dashed;text-underline-offset:3px}
+.t.err{text-decoration:underline wavy var(--ink) 1.5px;text-underline-offset:4px}
+.hist .tiel{color:var(--mute);font-size:12px;white-space:nowrap}
+.t.chg{text-decoration:underline 3px var(--deep);text-underline-offset:3px}
+.t.sel{outline:2.5px solid var(--deep);outline-offset:1px}
+.smi{font:600 17px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all;margin:4px 0 0}
+.smi span{cursor:pointer;border-radius:2px}
+.smi span.sel{outline:2px solid var(--deep);outline-offset:1px}
+.smi span.err{text-decoration:underline wavy var(--ink) 1.5px;text-underline-offset:4px}
+.kfig{position:relative;margin-top:6px}
+.kfig canvas{position:absolute;left:44px;right:8px;top:6px;width:calc(100% - 52px);image-rendering:pixelated;image-rendering:crisp-edges;border-radius:2px}
+.kfig svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px;margin:0}
+.stats div{border-top:1px solid var(--rule);padding-top:6px}
+.stats dt{color:var(--mute);font-size:13px}
+.stats dd{margin:0;font:600 19px Newsreader,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;height:170px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.mol{position:relative;height:310px;border-radius:6px;overflow:hidden;background:var(--bg);border:1px solid var(--rule)}
+.mol svg{position:absolute;inset:0;width:100%;height:100%}
+.mol svg text.al{font:600 16px Inter,system-ui,sans-serif;paint-order:normal;stroke:none;dominant-baseline:central}
+.mol svg .hit{cursor:pointer}
+.molhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.vq{position:relative;height:178px;margin-top:6px}
+.vq svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px}
+.detail p{margin:4px 0;font-size:14px}
+.plg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin:10px 0 2px}
+.plg i,.ptip i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.plg i.box,.ptip i.box{height:10px;width:10px}
+.plg i.dash,.ptip i.dash{background:repeating-linear-gradient(90deg,var(--mute) 0 4px,transparent 4px 7px)!important}
+.pt{font-size:13px;color:var(--mute);margin:12px 0 0}
+.pfig{position:relative;height:160px}
+.pfig.ballot{height:210px}
+.pfig.heat{height:200px}
+.pfig svg,.pfig canvas{position:absolute;inset:0;width:100%;height:100%}
+.pfig svg{cursor:crosshair}
+.pfig canvas{image-rendering:pixelated}
+.ptip{position:absolute;z-index:6;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;font-size:13px;line-height:1.45;box-shadow:0 2px 8px rgb(0 0 0/.12);max-width:320px}
+details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
+.hist{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.hist th,.hist td{text-align:left;padding:4px 6px;border-top:1px solid var(--rule);vertical-align:top}
+.hist td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.note{color:var(--mute);font-size:13px;margin:6px 0 0}
+.sw{display:inline-block;width:14px;height:12px;border-radius:2px;vertical-align:middle;margin-right:5px}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.seg button{padding:0 10px;font-size:13px}.box{padding:10px}.t{font-size:13px;height:30px}}
+@media(prefers-reduced-motion:reduce){.t{transition:none}}
 .crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;font-size:14px;margin:0 0 16px}
 .crumbs a{color:var(--mute);text-decoration:none}
 .crumbs a:hover{color:var(--ink);text-decoration:underline}
 .crumbs a.home{color:var(--ink);font-weight:600;margin-right:6px}
 .crumbs a[aria-current=page]{color:var(--ink);font-weight:600}
+a:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
 /* type: Newsreader (OFL) for titles and text; Inter for controls, figures in tiles, tables, tooltips and chart ticks;
    monospace for tokens. Newsreader sets smaller than Inter at the same size, so text sizes go up a step. */
 body{font-family:Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;font-size:17px;font-optical-sizing:auto}
 h1{font:500 clamp(30px,3.6vw,46px)/1.08 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;letter-spacing:-.01em}
-p{font-size:19px}
-.crumbs{font-family:Inter,system-ui,sans-serif}
+h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;letter-spacing:0}
+.find{font-size:19px}.sub{font-size:15px}.note{font-size:14px}.legend{font-size:14px}.pt{font-size:14px}.plg{font-size:14px}details summary{font-size:15px}.detail p{font-size:15px}
+.stats dt,.stats dd,.ptip,.hist,.crumbs,.seq .rl{font-family:Inter,system-ui,sans-serif}
+.stats dd{font-weight:600;font-size:18px}
+.big{font:500 clamp(26px,2.6vw,34px)/1 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;font-variant-numeric:lining-nums tabular-nums}
 </style>
 </head>
 <body>
-<header class="band">
-  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/" aria-current="page">QM9</a><a href="../owt/">OWT</a><a href="../lm1b/">LM1B</a></nav>
-  <h1>QM9: in preparation</h1>
-  <p>A step-by-step replay for QM9 molecules (SMILES strings of 32 tokens) is being prepared.</p>
-  <p>Meanwhile, the <a href="../protein/">protein</a> and <a href="../owt/">OWT</a> replays are ready.</p>
+<header class="band" style="padding-bottom:12px">
+  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/" aria-current="page">QM9</a><a href="../owt/">OWT</a><a href="../owt2/">OWT, top-p 1.0</a><a href="../lm1b/">LM1B</a></nav>
+  <h1>How one QM9 molecule is generated, step by step</h1>
+  <p class="find" id="find">Loading the sampling trace…</p>
+  <p class="sub" id="meta"></p>
+  <div class="bar">
+    <div class="seg" id="traces" role="group" aria-label="Sampler"></div>
+    <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="8" aria-pressed="false">T = 8</button><button data-t="16" aria-pressed="false">16</button><button data-t="32" aria-pressed="false">32</button><button data-t="64" aria-pressed="false">64</button><button data-t="128" aria-pressed="false">128</button><button data-t="256" aria-pressed="true">256</button></div>
+    <div class="seg" id="modes" role="group" aria-label="View">
+      <button data-m="ev" aria-pressed="true">Evidence leader (most votes in N)</button>
+      <button data-m="x0" aria-pressed="false">Model prediction x̂₀</button>
+      <button data-m="ord" aria-pressed="false">Settle time</button>
+    </div>
+  </div>
+  <div class="legend" id="legend"></div>
 </header>
+<div class="strip" id="strip">
+  <div class="ctl">
+    <button id="first" aria-label="Back to the start">⏮</button>
+    <button id="prev" aria-label="Previous step">‹</button>
+    <button id="play" class="play">Play</button>
+    <button id="next" aria-label="Next step">›</button>
+    <button id="last" aria-label="Jump to final decoding">⏭</button>
+    <div class="seg small" id="speed" role="group" aria-label="Playback speed"><button data-fps="2" aria-pressed="false">2 steps/s</button><button data-fps="8" aria-pressed="true">8</button><button data-fps="30" aria-pressed="false">30</button></div>
+  </div>
+  <div class="stepbox"><span class="big" id="stepbig">—</span><span class="note" id="stepsub" style="margin:0"></span></div>
+  <div class="slide"><input type="range" id="slider" min="0" max="1" value="0" aria-label="Step"></div>
+</div>
+<main class="band grid" style="padding-top:20px">
+  <div class="col">
+    <section class="box">
+      <h2>The token string</h2>
+      <div class="seq" id="seq" aria-live="off"></div>
+      <p class="note">One cell per position of the 32-token window, numbered from 1. <code>bos</code> and <code>eos</code> mark the start and end of a molecule, <code>·</code> is <code>&lt;pad&gt;</code>; all three are dropped wherever they stand when the string is decoded, and the rest is joined into the SMILES that RDKit reads (shown under the molecule). Click a cell to follow that position. Keyboard: space to play or pause, ← → to step.</p>
+    </section>
+    <section class="box">
+      <h2>The whole run at once</h2>
+      <div class="kfig" id="kfig"><canvas id="kcv"></canvas><svg id="ksvg" role="img" aria-label="Space-time map: positions across, steps down"></svg></div>
+      <p class="note" id="knote"></p>
+    </section>
+    <section class="box">
+      <dl class="stats" id="stats"></dl>
+      <div class="fig" id="fig" style="margin-top:14px"><svg id="chart" role="img" aria-label="Positions with votes, reveals and leader changes per step"></svg></div>
+      <p class="note">Top: share of the 32 positions with at least one vote. Bottom: positions revealed (mint) and positions whose leading token changed (black) at each step; for large T one bar sums neighbouring steps (the number at top left is the axis maximum). Click to jump to a step.</p>
+    </section>
+  </div>
+  <div class="col">
+    <section class="box">
+      <div class="molhead"><h2 id="moltitle">Molecule</h2><div class="seg small" id="molcol" role="group" aria-label="Molecule colour"><button data-c="el" aria-pressed="true">Element</button><button data-c="settle" aria-pressed="false">Settle time</button></div></div>
+      <div class="mol" id="mol"><svg id="molsvg" role="img" aria-label="2D structure of the current string"></svg></div>
+      <div class="smi" id="smi" aria-label="Decoded SMILES"></div>
+      <div class="legend" id="mollegend" style="margin-top:6px"></div>
+      <p class="note" id="molnote"></p>
+      <div class="plg" id="vqleg"></div>
+      <div class="vq" id="vqfig"><svg id="vq" role="img" aria-label="Validity and QED of x-hat-0 and of the evidence leader over the steps"></svg></div>
+      <p class="note">The two strips show, at every step, whether the string of x̂₀ (the posterior's most likely token at every position) and of the evidence leader (the leading token of N wherever a position has votes, x̂₀ at the others) decodes to a valid molecule; below, the QED of the valid ones (gaps where the string is not valid). The grey line is the mean QED of real QM9 molecules (the 5% split no model trains on). The molecule panel follows the view: the evidence leader, x̂₀, or the final sample coloured by settle time. Its 2D layout (RDKit) is turned to match the final molecule over the atoms that come from the same positions. Hover for the strings, click to jump to a step.</p>
+    </section>
+    <section class="detail" id="detail"></section>
+  </div>
+</main>
+<script>
+{
+const TRACES=[
+  {k:'ped_k0.03_reset0.04',label:'PED κ = 0.03 + reset σ = 0.04'},
+  {k:'ped_k0.03',label:'PED κ = 0.03'},
+  {k:'mdlm',label:'MDM'}];
+const V=40;
+// yairschiff/qm9-tokenizer ids 0..9 are specials (5..9 repeat 0..4 and never occur in the data)
+const SPECIAL_SHOW=['bos','eos','msk','·','unk','bos','eos','msk','·','unk'];
+const DROP=new Set([0,1,3,5,6,8]);   // <bos>, <eos>, <pad>: dropped by decoding wherever they stand
+const KN=['atom','bond or ring closure','branch'];
+const KS=['C','=','('];
+let VOC=null,KIND=null;
+function kindOf(t){
+  if(t<10)return t===3||t===8?4:(t===0||t===1||t===5||t===6)?3:5;
+  const s=VOC[t];if(s==='('||s===')')return 2;if('-=#'.includes(s)||/^\d$/.test(s))return 1;return 0;
+}
+const ch=t=>t<0?'':t<10?SPECIAL_SHOW[t]:VOC[t];
+const tname=t=>t<0?'—':VOC[t]+(t>=5&&t<10?` (id ${t}, a copy of id ${t-5} that never occurs in the data)`:'');
+const ELC={N:'var(--eN)',O:'var(--eO)',F:'var(--eF)'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fileOf=(j,T)=>`${TRACES[j].k}_T${T}.json`;
+const tcode=t=>`<code>${esc(tname(t))}</code>`;
+const tshort=t=>t<0?'—':VOC[t]+(t>=5&&t<10?` (id ${t})`:'');
+const scode=t=>`<code>${esc(tshort(t))}</code>`;
+const pct=v=>(100*v).toFixed(1)+'%';
+const cache={};
+let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=0,curT=256,fps=8,ticket=0,COLS=0,molColor='el';
+
+// ---------------------------------------------------------------- colours resolved from the CSS tokens
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+function rgb(v){probe.style.color='';probe.style.color=v;const s=getComputedStyle(probe).color,m=s.match(/[\d.]+/g).map(Number);
+  return s.startsWith('color(')?[m[0]*255,m[1]*255,m[2]*255]:[m[0],m[1],m[2]]}
+const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const lum=c=>0.2126*c[0]+0.7152*c[1]+0.0722*c[2];
+let C={};
+function colors(){
+  C={bg:rgb('var(--bg)'),ink:rgb('var(--ink)'),mute:rgb('var(--mute)'),blank:rgb('var(--blank)'),mint:rgb('var(--mint)'),deep:rgb('var(--deep)'),
+     cls:[rgb('var(--s1)'),rgb('var(--s2)'),rgb('var(--s3)')]};
+  C.dark=lum(C.bg)<100;
+  C.ramp=(C.dark?['#0c0d0d','#0e3d7e','#1b64be','#338ced','#84b9f3','#cce3fd']:['#ffffff','#cce3fd','#84b9f3','#338ced','#1b64be','#0e3d7e']).map(h=>[1,3,5].map(o=>parseInt(h.substr(o,2),16)));
+  C.ramp[0]=C.bg;
+}
+function rampAt(v){const r=C.ramp,x=Math.max(0,Math.min(1,v))*(r.length-1),i=Math.min(r.length-2,Math.floor(x));return mix(r[i],r[i+1],x-i)}
+const settleRGB=st=>mix(C.mint,C.deep,Math.max(0,Math.min(1,1-(st-1)/D.K)));
+
+// ---------------------------------------------------------------- trace -> per-frame arrays (as the protein page)
+function b64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+const P2=new Float32Array(256);for(let q=0;q<256;q++)P2[q]=(q/255)**2;
+function build(d){
+  if(!VOC){VOC=d.vocab;KIND=VOC.map((_,t)=>kindOf(t))}
+  const K=d.meta.steps,L=d.meta.seq_len,F=K+2,kap=d.meta.kappa;
+  const mq=b64(d.m),x0=b64(d.x0);
+  const lead=new Int16Array(F*L).fill(-1),nv=new Uint16Array(F*L),tie=new Uint8Array(F*L),ev=new Uint8Array(F*L);
+  const sigM=Array.from({length:L},()=>new Map()),bgM=Array.from({length:L},()=>new Map()),perPos=Array.from({length:L},()=>[]);
+  const reveals=new Array(F).fill(0),flips=new Array(F).fill(0),voted=new Array(F).fill(0),resets=new Array(F).fill(0),totV=new Array(F).fill(0),totBg=new Array(F).fill(0);
+  const posV=new Float64Array(L),posB=new Float64Array(L);let sumV=0,sumB=0;
+  for(let k=0;k<K;k++){
+    const f=k+1,touched=new Set(),rs=new Set(),S=d.sig[k],B=d.bg[k],R=d.rst[k];
+    for(const i of R){sigM[i].clear();bgM[i].clear();sumV-=posV[i];sumB-=posB[i];posV[i]=0;posB[i]=0;touched.add(i);rs.add(i);perPos[i].push([k,-1,0,2]);resets[f]++}
+    for(let j=0;j<B.length;j+=3){const i=B[j],t=B[j+1],c=B[j+2];bgM[i].set(t,(bgM[i].get(t)||0)+c);posV[i]+=c;posB[i]+=c;sumV+=c;sumB+=c;touched.add(i);perPos[i].push([k,t,c,1])}
+    for(let j=0;j<S.length;j+=3){const i=S[j],t=S[j+1],c=S[j+2];sigM[i].set(t,(sigM[i].get(t)||0)+c);posV[i]+=c;sumV+=c;touched.add(i);perPos[i].push([k,t,c,0])}
+    totV[f]=sumV;totBg[f]=sumB;
+    for(let i=0;i<L;i++){
+      const p=(f-1)*L+i,q=f*L+i,prev=lead[p];
+      if(!touched.has(i)){lead[q]=prev;nv[q]=nv[p];tie[q]=tie[p]}
+      else{
+        const tot=new Map(sigM[i]);for(const [t,c] of bgM[i])tot.set(t,(tot.get(t)||0)+c);
+        let best=-1,bc=0,n=0,nb=0;
+        for(const [t,c] of tot){n+=c;if(c>bc){bc=c;best=t;nb=1}else if(c===bc)nb++}
+        if(nb>1&&prev>=0&&tot.get(prev)===bc)best=prev;
+        lead[q]=best;nv[q]=n;tie[q]=nb>1?1:0;
+        if(rs.has(i))ev[q]=4;else if(best>=0&&prev<0)ev[q]=1;else if(best>=0&&best!==prev)ev[q]=3;
+        if(best>=0&&prev<0&&!rs.has(i))reveals[f]++;
+        if(best>=0&&prev>=0&&best!==prev)flips[f]++;
+      }
+      if(lead[q]>=0)voted[f]++;
+    }
+  }
+  const f=K+1;let finalChg=0;
+  for(let i=0;i<L;i++){
+    const prev=lead[K*L+i],q=f*L+i;lead[q]=d.x[i];nv[q]=nv[K*L+i];
+    if(prev<0){ev[q]=1;reveals[f]++}else if(prev!==d.x[i]){ev[q]=3;flips[f]++;finalChg++}
+    voted[f]++;
+  }
+  totV[f]=totV[K];totBg[f]=totBg[K];
+  const settle=new Int32Array(L);
+  for(let i=0;i<L;i++){let s=K+1;while(s-1>=1&&lead[(s-1)*L+i]===d.x[i])s--;settle[i]=s}
+  const x0p=new Float32Array((K+1)*L),ent=new Array(F).fill(0);
+  for(let k=0;k<=K;k++){let e=0;for(let i=0;i<L;i++){const o=(k*L+i)*V;x0p[k*L+i]=P2[mq[o+x0[k*L+i]]];let h=0,z=0;for(let v=0;v<V;v++){const p=P2[mq[o+v]];z+=p;if(p>0)h-=p*Math.log(p)}e+=h/z+Math.log(z)}ent[k]=e/L}
+  ent[K+1]=ent[K];
+  let nDiff=0,nReset=0;
+  for(let i=0;i<L;i++){let diff=false,rr=false;for(let ff=1;ff<=K;ff++){const t=lead[ff*L+i];if(t>=0&&t!==d.x[i])diff=true;if(ev[ff*L+i]===4)rr=true}nDiff+=diff?1:0;nReset+=rr?1:0}
+  // molecules: per entry the inverse maps (atom -> position, bond -> positions) and atom degrees
+  for(const e of d.mols){
+    if(!e.a)continue;
+    e.posA=new Array(e.a.length).fill(-1);e.posB=e.b.map(()=>[]);e.deg=new Array(e.a.length).fill(0);
+    e.pa.forEach((a,p)=>{if(a>=0)e.posA[a]=p});e.pb.forEach((b,p)=>{if(b>=0)e.posB[b].push(p)});
+    for(const [i,j] of e.b){e.deg[i]++;e.deg[j]++}
+  }
+  const validFrom=arr=>{let s=F;while(s-1>=0&&d.mols[arr[s-1]].st==='ok')s--;return s};
+  const firstValid=arr=>arr.findIndex(m=>d.mols[m].st==='ok');
+  return {d,K,L,F,kap,mq,x0,x0p,lead,nv,tie,ev,perPos,reveals,flips,voted,resets,totV,totBg,ent,settle,nDiff,nReset,finalChg,
+    vfL:validFrom(d.mlead),vfX:validFrom(d.mx0),fvL:firstValid(d.mlead),fvX:firstValid(d.mx0)};
+}
+const pm=(k,i,v)=>P2[D.mq[(k*D.L+i)*V+v]];
+
+// ---------------------------------------------------------------- token grid
+function layoutSeq(force){
+  const W=$('seq').clientWidth,want=W>=560?16:8;
+  if(!force&&want===COLS&&spans.length===D.L)return;
+  COLS=want;const L=D.L;let h='';
+  for(let r=0;r*COLS<L;r++){
+    h+=`<div class="row"><span class="rl">${r*COLS+1}</span>`;
+    for(let g=0;g<COLS/8;g++){const a=r*COLS+g*8;h+='<div class="grp">';for(let i=a;i<Math.min(a+8,L);i++)h+=`<span class="t" data-i="${i}"></span>`;h+='</div>'}
+    h+='</div>';
+  }
+  $('seq').innerHTML=h;spans=[...$('seq').querySelectorAll('.t')];render();
+}
+function curRow(){   // the token row the molecule panel shows: leader (x0 where no votes), x0, or the final sample
+  const {K,L,lead,x0}=D,f=frame,out=new Array(L);
+  if(mode==='ord'||f===K+1){for(let i=0;i<L;i++)out[i]=D.d.x[i];return out}
+  for(let i=0;i<L;i++)out[i]=mode==='ev'&&lead[f*L+i]>=0?lead[f*L+i]:x0[f*L+i];
+  return out;
+}
+function curMol(){return D.d.mols[mode==='ord'?D.d.mx0[D.K+1]:mode==='ev'?D.d.mlead[frame]:D.d.mx0[frame]]}
+function render(){
+  if(!D)return;
+  const {K,L,lead,tie,ev,settle,x0,x0p}=D,f=frame,base=f*L,k=Math.min(f,K),bad=new Set(curMol().bad||[]);
+  const cls=t=>' k'+KIND[t]+(ch(t).length>3&&t>=10?' lg':'');
+  if(mode==='ev'){
+    for(let i=0;i<L;i++){const s=spans[i],t=lead[base+i],e=ev[base+i];
+      s.textContent=ch(t);s.style.opacity='';s.style.background='';s.style.color='';
+      s.className='t'+(t<0?' b':cls(t))+(e===1?' n':'')+(e===3?' f':'')+(e===4?' r':'')+(tie[base+i]&&t>=0?' tie':'')+(bad.has(i)?' err':'')+(i===sel?' sel':'')}
+  }else if(mode==='x0'){
+    const kp=f>0?Math.min(f-1,K):-1;
+    for(let i=0;i<L;i++){const s=spans[i],t=f>K?D.d.x[i]:x0[k*L+i],p=f>K?1:x0p[k*L+i];
+      s.textContent=ch(t);s.style.opacity=(0.18+0.82*p).toFixed(2);s.style.background='';s.style.color='';
+      const chg=kp>=0&&f<=K&&x0[kp*L+i]!==t;
+      s.className='t'+cls(t)+(chg?' chg':'')+(bad.has(i)?' err':'')+(i===sel?' sel':'')}
+  }else{
+    for(let i=0;i<L;i++){const s=spans[i],st=settle[i],t=D.d.x[i];
+      s.textContent=ch(t);s.style.opacity='';
+      if(st<=f){const c=settleRGB(st);s.style.background=hex(c);s.style.color=lum(c)<140?'#ffffff':'#111214'}
+      else{s.style.background='';s.style.color=''}
+      s.className='t'+(KIND[t]>=3?' k'+KIND[t]:'')+(ch(t).length>3&&t>=10?' lg':'')+(st>f?' b':'')+(st===K+1&&lead[K*L+i]>=0?' r':'')+(i===sel?' sel':'')}
+  }
+  $('slider').value=f;
+  $('stepbig').textContent=f<=K?`Step ${f} / ${K}`:'Final decoding';
+  const lam=D.d.lam,tau=D.d.tau;
+  $('stepsub').textContent=f===0?'Λ = 0: no position has a vote yet':f<=K?`after ${f} updates: Λ = ${lam[f].toFixed(3)}, τ = ${tau[f].toFixed(3)}`:`x is sampled from m(N_K) (top-p ${Number(D.d.meta.top_p).toFixed(1)})`;
+  const pc=v=>(100*v/L).toFixed(1)+'%',st=[
+    ['Positions with votes',pc(D.voted[f])],['Revealed this step',D.reveals[f]],['Leader changes this step',D.flips[f]],
+    ['Leader changes so far',D.flips.slice(0,f+1).reduce((a,b)=>a+b,0)],['Mean posterior entropy',D.ent[f].toFixed(3)+' nat'],
+    ['Votes per position',(D.totV[f]/L).toFixed(2)]];
+  if(D.kap>0)st.push(['κ background votes so far',D.totBg[f]]);
+  if(D.d.meta.corrector)st.push(['Positions reset this step',D.resets[f]]);
+  $('stats').innerHTML=st.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
+  drawCursor();kCursor();drawMol();vqCursor();
+  if(sel>=0&&pframe)pframe();
+}
+
+// ---------------------------------------------------------------- space-time map
+let kGeom=null;
+function kColor(t){const k=KIND[t];return k<=2?C.cls[k]:k===4?C.bg:C.mute}
+function drawKymo(){
+  if(!D)return;
+  const {K,L,F,lead,settle,x0,x0p}=D,fig=$('kfig'),W=fig.clientWidth;if(!W)return;
+  const R=Math.min(F,360),H=Math.max(150,Math.min(Math.round(F*5),360)),cv=$('kcv');
+  fig.style.height=(H+30)+'px';cv.style.height=H+'px';cv.width=L;cv.height=R;
+  const ctx=cv.getContext('2d'),img=ctx.createImageData(L,R),px=img.data;
+  for(let r=0;r<R;r++){
+    const f0=Math.floor(r*F/R),f1=Math.max(f0,Math.floor((r+1)*F/R)-1);
+    for(let i=0;i<L;i++){
+      let c;
+      if(mode==='ev'){
+        const t=lead[f1*L+i];let chg=false;
+        for(let f=Math.max(1,f0);f<=f1&&!chg;f++){const a=lead[(f-1)*L+i],b=lead[f*L+i];if(a>=0&&b>=0&&a!==b)chg=true}
+        c=chg?C.ink:t<0?C.blank:kColor(t);
+      }else if(mode==='x0'){
+        const k=Math.min(f1,K),t=f1>K?D.d.x[i]:x0[k*L+i],p=f1>K?1:x0p[k*L+i];c=mix(C.bg,kColor(t),0.15+0.85*p);
+      }else{const s=settle[i];c=f1>=s?settleRGB(s):C.blank}
+      const o=(r*L+i)*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=255;
+    }
+  }
+  ctx.putImageData(img,0,0);
+  const x0_=44,w=W-52,y0=6,X=i=>x0_+w*(i+0.5)/L,Y=f=>y0+H*(f+0.5)/F;kGeom={x0:x0_,w,y0,H,F,L,X,Y};
+  const yt=[0,Math.round(K/2),K],xt=[1,8,16,24,32].filter(v=>v<=L);
+  let o=yt.map(f=>`<text x="${x0_-6}" y="${Y(f)+4}" text-anchor="end">${f}</text>`).join('');
+  o+=xt.map(v=>`<text x="${X(v-1)}" y="${y0+H+16}" text-anchor="middle">${v}</text>`).join('');
+  o+=`<text x="${x0_-6}" y="${y0+H+16}" text-anchor="end">pos</text>`;
+  o+=`<line id="kcur" x1="${x0_}" x2="${x0_+w}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line id="ksel" y1="${y0}" y2="${y0+H}" stroke="var(--deep)" stroke-width="2" visibility="hidden"/>`;
+  $('ksvg').innerHTML=o;kCursor();
+  const t00=x0[0];
+  $('knote').textContent=({
+    ev:'Each row is one step (top: step 0; the last row is final decoding), each column one position. Colour = kind of the leading token: blue atom, orange bond or ring closure, aqua branch; grey = no votes yet, page colour = <pad>, mid-grey = <bos>, <eos> and the other special tokens; black = the leading token changed at that step.',
+    x0:`Each row is one step, each column one position. Colour = kind of the posterior's most likely token x̂₀, faded by its probability (page colour = <pad>, mid-grey = other special tokens). At step 0 no position has a vote, so every position gets the same input and the network predicts the same distribution everywhere (it has no absolute positions): here ${tname(t00)} with probability ${x0p[0].toFixed(2)}, so x̂₀ starts as an empty string.`+(D.kap===0?' MDM draws its first reveals from such position-blind distributions and never revises them.':' PED\'s first votes come from them too, but later votes outweigh them.'),
+    ord:'Each row is one step, each column one position. A position takes its colour from the step after which its token never changes (dark = early, light = late); grey = not yet settled.'})[mode]+(F>R?` For T = ${K} one row covers about ${(F/R).toFixed(1)} steps.`:'')+' Click to jump to a position and step.';
+}
+function kCursor(){const c=$('kcur'),s=$('ksel');if(!c||!kGeom)return;const y=kGeom.Y(frame);c.setAttribute('y1',y);c.setAttribute('y2',y);
+  if(sel>=0){const x=kGeom.X(sel);s.setAttribute('x1',x);s.setAttribute('x2',x);s.setAttribute('visibility','visible')}else s.setAttribute('visibility','hidden')}
+function kAt(e){const r=$('ksvg').getBoundingClientRect(),g=kGeom;if(!g)return null;
+  const i=Math.floor((e.clientX-r.left-g.x0)/g.w*g.L),f=Math.floor((e.clientY-r.top-g.y0)/g.H*g.F);
+  return i<0||i>=g.L||f<0||f>=g.F?null:{i,f}}
+
+// ---------------------------------------------------------------- per-step chart (as the protein page)
+let chartX=null;
+function drawChart(){
+  const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!D)return;
+  const {F,L,voted,reveals,flips}=D,ml=34,mr=8,top=8,h1=Math.round(H*0.38),gap=22,h2=H-top-h1-gap-18;
+  const x=k=>ml+(W-ml-mr)*k/(F-1);chartX=x;
+  const nb=Math.max(1,Math.min(F-1,Math.floor((W-ml-mr)/4))),bs=Math.ceil((F-1)/nb),bins=[];
+  for(let a=1;a<F;a+=bs){const b=Math.min(F-1,a+bs-1);let r=0,fl=0;for(let k=a;k<=b;k++){r+=reveals[k];fl+=flips[k]}bins.push([a,b,r,fl])}
+  const mx=Math.max(1,...bins.map(q=>Math.max(q[2],q[3]))),bw=Math.max(1,Math.min(12,(W-ml-mr)*bs/(F-1)*0.42));
+  const pts=voted.map((v,k)=>`${x(k).toFixed(1)},${(top+h1*(1-v/L)).toFixed(1)}`).join(' ');
+  const y2=top+h1+gap,yb=v=>y2+h2*(1-v/mx);
+  let out=`<polygon points="${ml},${top+h1} ${pts} ${x(F-1)},${top+h1}" fill="var(--mint)"/><polyline points="${pts}" fill="none" stroke="var(--deep)" stroke-width="1.5"/>`;
+  out+=`<line x1="${ml}" x2="${W-mr}" y1="${top+h1}" y2="${top+h1}" stroke="var(--rule)"/><text x="${ml-6}" y="${top+10}" text-anchor="end">1</text><text x="${ml-6}" y="${top+h1}" text-anchor="end">0</text>`;
+  for(const [a,b,r,fl] of bins){const c=(x(a)+x(b))/2;
+    if(r)out+=`<rect x="${(c-bw).toFixed(1)}" y="${yb(r).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2+h2-yb(r)).toFixed(1)}" fill="var(--mint)" stroke="var(--deep)" stroke-width=".5"/>`;
+    if(fl)out+=`<rect x="${c.toFixed(1)}" y="${yb(fl).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2+h2-yb(fl)).toFixed(1)}" fill="var(--ink)"/>`}
+  out+=`<line x1="${ml}" x2="${W-mr}" y1="${y2+h2}" y2="${y2+h2}" stroke="var(--rule)"/><text x="${ml-6}" y="${y2+10}" text-anchor="end">${mx}</text>`+(bs>1?`<text x="${ml+4}" y="${y2+10}">${bs} steps per bar</text>`:'');
+  const ticks=W<520?[0,F-1]:[0,Math.round((F-1)/4),Math.round((F-1)/2),Math.round(3*(F-1)/4),F-1];
+  out+=ticks.map(k=>`<text x="${x(k)}" y="${H-2}" text-anchor="middle">${k===F-1?'decode':k}</text>`).join('');
+  out+=`<line id="cur" y1="${top}" y2="${y2+h2}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+  s.innerHTML=out;drawCursor();
+}
+function drawCursor(){const c=$('cur');if(c&&chartX){c.setAttribute('x1',chartX(frame));c.setAttribute('x2',chartX(frame))}}
+
+// ---------------------------------------------------------------- molecule (2D, drawn from RDKit coordinates)
+function niceMsg(e){
+  const m=e.msg||'';let r;
+  if((r=m.match(/^Explicit valence for atom # (\d+) (\w+), (\d+), is greater than permitted/)))return `atom ${+r[1]+1} (${r[2]}) has ${r[3]} bonds, more than ${r[2]} allows`;
+  if(/^Can't kekulize/.test(m))return 'the aromatic ring cannot be written with alternating single and double bonds';
+  if(/^unclosed ring/.test(m))return 'a ring bond is opened but never closed';
+  if(/^extra open parentheses/.test(m))return 'a branch is opened but never closed';
+  if(/^extra close parentheses/.test(m))return 'a branch is closed that was never opened';
+  if(/^syntax error/.test(m))return 'a syntax error';
+  if(/^duplicated ring closure/.test(m))return 'a ring closure joins an atom to itself or repeats a bond';
+  return m;
+}
+function atomLabel(a,deg){   // [x, y, label, charge, nH, element] -> svg tspans, or '' for a plain carbon
+  const [,,lab,chg,nH]=a;
+  if((lab==='C'||lab==='c')&&!chg&&deg>0)return '';
+  let s=esc(lab);
+  if(nH>0)s+='H'+(nH>1?`<tspan baseline-shift="sub" font-size="70%">${nH}</tspan>`:'');
+  if(chg)s+=`<tspan baseline-shift="super" font-size="70%">${Math.abs(chg)>1?Math.abs(chg):''}${chg>0?'+':'−'}</tspan>`;
+  return s;
+}
+function drawMol(){
+  const svg=$('molsvg'),W=svg.clientWidth,H=svg.clientHeight;if(!W||!D)return;
+  const e=curMol(),fin=D.d.mols[D.d.mx0[D.K+1]],K=D.K,f=frame;
+  const settled=p=>p>=0&&(mode!=='ord'||D.settle[p]<=f);
+  // title, SMILES line, note
+  const who=mode==='ord'?'Final molecule, by settle time':f===K+1?'Final molecule':`${mode==='ev'?'Evidence leader':'x̂₀'} at step ${f}`;
+  $('moltitle').textContent=who;
+  const row=curRow(),bad=new Set(e.bad||[]);let smi='';
+  row.forEach((t,i)=>{if(!DROP.has(t))smi+=`<span data-i="${i}" class="${i===sel?'sel':''}${bad.has(i)?' err':''}">${esc(VOC[t])}</span>`});
+  $('smi').innerHTML=smi||'<span class="note" style="font:inherit;font-size:14px">(empty string)</span>';
+  const st=e.st==='ok'?`A valid molecule: QED ${e.qed==null?'n/a':e.qed.toFixed(2)}, ${e.novel?'not in QM9':'a QM9 molecule'}.`
+    :e.st==='chem'?`Not a valid molecule: the string parses, but ${esc(niceMsg(e))}${e.bad&&e.bad.length?' (marked)':''}. Drawn as written.`
+    :e.st==='syn'?`Not a valid molecule: the string does not parse: ${esc(niceMsg(e))}${e.bad&&e.bad.length?` at ${e.bad.map(p=>'position '+(p+1)).join(', ')} (wavy underline)`:''}.`
+    :'The string is empty: every position holds <bos>, <eos> or <pad>.';
+  const tail=f<=K&&mode!=='ord'&&fin.st==='ok'&&fin.qed!=null?` Final: QED ${fin.qed.toFixed(2)}.`:'';
+  $('molnote').innerHTML=st+tail;
+  if(!e.a){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" style="font-size:14px">${e.st==='empty'?'nothing to draw yet':'no structure: the string does not parse'}</text>`;return}
+  // geometry: fit the current and the final molecule together, so the scale holds steady
+  const pts=e.a.concat(fin.a||[]);let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(const a of pts){x0=Math.min(x0,a[0]);x1=Math.max(x1,a[0]);y0=Math.min(y0,a[1]);y1=Math.max(y1,a[1])}
+  const pad=0.9,s=Math.min((W-16)/(x1-x0+2*pad),(H-16)/(y1-y0+2*pad),64),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const X=x=>W/2+(x-cx)*s,Y=y=>H/2-(y-cy)*s;
+  const labs=e.a.map((a,i)=>atomLabel(a,e.deg[i]));
+  const fs=Math.max(12,Math.min(20,s*0.42)),trim=fs*0.62;
+  const colByPos=p=>{if(p<0)return null;if(mode==='ord'||molColor==='settle'){return D.settle[p]<=f||mode!=='ord'?hex(settleRGB(D.settle[p])):hex(C.blank)}return null};
+  let under='',bonds='',atoms='',hits='';
+  e.b.forEach(([i,j,o],bi)=>{
+    let ax=X(e.a[i][0]),ay=Y(e.a[i][1]),bx=X(e.a[j][0]),by=Y(e.a[j][1]);
+    const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
+    if(labs[i]){ax+=ux*trim;ay+=uy*trim}if(labs[j]){bx-=ux*trim;by-=uy*trim}
+    const ps=e.posB[bi],p0=ps.length?ps[0]:-1;
+    const col=(mode==='ord'||molColor==='settle')?(p0>=0?colByPos(p0):'var(--mute)'):'var(--ink)';
+    if(ps.includes(sel))under+=`<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--deep)" stroke-opacity=".35" stroke-width="11" stroke-linecap="round"/>`;
+    if(ps.some(p=>bad.has(p)))under+=`<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--ink)" stroke-width="9" stroke-dasharray="2 3" stroke-opacity=".5"/>`;
+    const ln=(off,dash)=>`<line x1="${(ax+nx*off).toFixed(1)}" y1="${(ay+ny*off).toFixed(1)}" x2="${(bx+nx*off).toFixed(1)}" y2="${(by+ny*off).toFixed(1)}" stroke="${col}" stroke-width="2" stroke-linecap="round"${dash?' stroke-dasharray="3 3"':''}/>`;
+    const g=Math.max(3,s*0.075);
+    if(o===2)bonds+=ln(-g/2)+ln(g/2);else if(o===3)bonds+=ln(0)+ln(-g)+ln(g);else if(o===1.5)bonds+=ln(-g/2)+ln(g/2,true);else bonds+=ln(0);
+    if(p0>=0)hits+=`<line class="hit" data-i="${p0}" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="transparent" stroke-width="14"><title>position ${p0+1}: ${esc(VOC[row[p0]])}</title></line>`;
+  });
+  e.a.forEach((a,i)=>{
+    const x=X(a[0]),y=Y(a[1]),p=e.posA[i],lab=labs[i],sc=colByPos(p);
+    if(p===sel)under+=`<circle cx="${x}" cy="${y}" r="${(fs*0.95).toFixed(1)}" fill="none" stroke="var(--deep)" stroke-width="2.5"/>`;
+    if(bad.has(p))under+=`<circle cx="${x}" cy="${y}" r="${(fs*0.95).toFixed(1)}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    if(sc){const c=rgb(sc);atoms+=`<circle cx="${x}" cy="${y}" r="${(lab?fs*0.75:fs*0.42).toFixed(1)}" fill="${sc}"/>`;
+      if(lab)atoms+=`<text class="al" x="${x}" y="${y}" text-anchor="middle" style="font-size:${fs.toFixed(1)}px;fill:${lum(c)<140?'#ffffff':'#111214'}">${lab}</text>`}
+    else if(lab)atoms+=`<text class="al" x="${x}" y="${y}" text-anchor="middle" style="font-size:${fs.toFixed(1)}px;fill:${ELC[a[5]]||'var(--ink)'}">${lab}</text>`;
+    if(p>=0)hits+=`<circle class="hit" data-i="${p}" cx="${x}" cy="${y}" r="${Math.max(12,fs*0.8).toFixed(1)}" fill="transparent"><title>position ${p+1}: ${esc(VOC[row[p]])}</title></circle>`;
+  });
+  svg.innerHTML=under+bonds+atoms+hits;
+}
+function molButtons(){for(const b of $('molcol').children){b.disabled=mode==='ord';b.setAttribute('aria-pressed',mode==='ord'?'false':String(b.dataset.c===molColor))}}
+function molLegend(){
+  const sel_=`<span><svg width="18" height="18" style="vertical-align:middle"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--deep)" stroke-width="2.5"/></svg> the selected position's atom or bond</span>`;
+  if(mode==='ord'||molColor==='settle'){$('mollegend').innerHTML=`<span>colour = settle time of the token that writes the atom or bond: <span class="ramp"></span> early → late${mode==='ord'?'; grey = not settled yet':''}; grey bonds are implicit single bonds with no token of their own</span>`+sel_;return}
+  $('mollegend').innerHTML=[['N','var(--eN)'],['O','var(--eO)'],['F','var(--eF)']].map(([a,c])=>`<span><b style="color:${c};font-family:Inter,sans-serif">${a}</b>&nbsp;${({N:'nitrogen',O:'oxygen',F:'fluorine'})[a]}</span>`).join('')+'<span>carbon: unlabelled corners</span>'+sel_;
+}
+
+// ---------------------------------------------------------------- validity strips and QED over the steps
+let vqG=null;
+function drawVQ(){
+  const s=$('vq'),W=s.clientWidth,H=s.clientHeight;if(!W||!D)return;
+  const {F,K}=D,ml=54,mr=66,rh=12,r0=6,r1=r0+rh+5,qt=r1+rh+18,qb=H-22,w=(W-ml-mr)/F;
+  const X=f=>ml+w*(f+0.5),Y=q=>qt+(qb-qt)*(1-q);vqG={ml,w,F};
+  const M=D.d.mols,col=st=>st==='ok'?'var(--deep)':st==='chem'?'var(--mute)':'var(--blank)';
+  let o='';
+  for(const [arr,y,lab] of [[D.d.mx0,r0,'x̂₀'],[D.d.mlead,r1,'leader']]){
+    o+=`<text x="${ml-8}" y="${y+rh-2}" text-anchor="end">${lab}</text>`;
+    for(let a=0;a<F;){let b=a;while(b+1<F&&M[arr[b+1]].st===M[arr[a]].st)b++;
+      o+=`<rect x="${(ml+w*a).toFixed(1)}" y="${y}" width="${Math.max(1,w*(b-a+1)-(w>3?1:0)).toFixed(1)}" height="${rh}" fill="${col(M[arr[a]].st)}"/>`;a=b+1}
+  }
+  o+=[0,0.5,1].map(q=>`<line x1="${ml}" x2="${W-mr}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--rule)"/><text x="${ml-8}" y="${Y(q)+4}" text-anchor="end">${q}</text>`).join('');
+  const rq=D.d.real_qed;o+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(rq)}" y2="${Y(rq)}" stroke="var(--mute)"/><text x="${W-mr+6}" y="${Y(rq)+4}">real ${rq.toFixed(2)}</text>`;
+  const ser=[{k:'x0',col:'var(--s1)',arr:D.d.mx0},{k:'ev',col:'var(--ink)',arr:D.d.mlead}];
+  if(mode==='ev')ser.reverse();
+  for(const sr of ser){
+    const on=mode===sr.k||mode==='ord';let path='',dots='',prev=false;
+    for(let f=0;f<F;f++){const m=M[sr.arr[f]];if(m.st==='ok'&&m.qed!=null){path+=(prev?'L':'M')+X(f).toFixed(1)+','+Y(m.qed).toFixed(1);prev=true;
+        if(F<=40)dots+=`<circle cx="${X(f).toFixed(1)}" cy="${Y(m.qed).toFixed(1)}" r="4" fill="${sr.col}" stroke="var(--bg)" stroke-width="2"/>`}else prev=false}
+    o+=`<g opacity="${on?1:0.35}"><path d="${path}" fill="none" stroke="${sr.col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}</g>`;
+  }
+  o+=[0,Math.round(K/2),K+1].map(f=>`<text x="${X(f)}" y="${H-4}" text-anchor="${f===K+1?'end':'middle'}">${f===K+1?'decode':f}</text>`).join('');
+  o+=`<line id="vqcur" y1="${r0-2}" y2="${qb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line id="vqhov" y1="${r0-2}" y2="${qb}" stroke="var(--mute)" visibility="hidden"/>`;
+  s.innerHTML=o;vqCursor();
+  $('vqleg').innerHTML=`<span><i class="box" style="background:var(--deep)"></i>valid molecule</span><span><i class="box" style="background:var(--mute)"></i>parses, but RDKit rejects it (valence, aromaticity)</span><span><i class="box" style="background:var(--blank)"></i>does not parse, or empty</span><span><i style="background:var(--s1)"></i>QED of x̂₀</span><span><i style="background:var(--ink)"></i>QED of the evidence leader${D.kap===0?' (for MDM the same string as x̂₀)':''}</span>`;
+}
+function vqCursor(){const c=$('vqcur');if(c&&vqG){const x=vqG.ml+vqG.w*(frame+0.5);c.setAttribute('x1',x);c.setAttribute('x2',x)}}
+const vqAt=e=>{const r=$('vq').getBoundingClientRect();return vqG?Math.max(0,Math.min(vqG.F-1,Math.floor((e.clientX-r.left-vqG.ml)/vqG.w))):0};
+
+// ---------------------------------------------------------------- the selected position
+let pframe=null,pdraw=null;
+function noDetail(){$('detail').innerHTML='<h2>No position selected</h2><p class="note">Click a cell of the token string, a column of the space-time map, or an atom or bond of the molecule.</p>';pframe=pdraw=null}
+function detail(i){
+  const {d,K,L,perPos,settle,lead,kap}=D,lam=d.lam,fin=d.x[i],ev=perPos[i];
+  const tot=Array.from({length:V},()=>new Float32Array(K+1)),sg=Array.from({length:V},()=>new Float32Array(K+1)),bgv=Array.from({length:V},()=>new Float32Array(K+1));
+  const cs=new Float32Array(V),cb=new Float32Array(V);
+  for(let f=1,e=0;f<=K;f++){
+    while(e<ev.length&&ev[e][0]===f-1){const [,t,c,kind]=ev[e];if(kind===2){cs.fill(0);cb.fill(0)}else if(kind===1)cb[t]+=c;else cs[t]+=c;e++}
+    for(let v=0;v<V;v++){sg[v][f]=cs[v];bgv[v][f]=cb[v];tot[v][f]=cs[v]+cb[v]}
+  }
+  const peak=v=>Math.max(...tot[v]),peakM=v=>{let m=0;for(let f=0;f<=K;f++)m=Math.max(m,pm(f,i,v));return m};
+  // tokens shown in the ballot and the heat map: the final token, then those with model votes or m >= 0.02 at some step
+  const sgPeak=v=>Math.max(...sg[v]);
+  let cols=[...Array(V).keys()].filter(v=>v===fin||sgPeak(v)>0||peakM(v)>=0.02);
+  if(cols.length>14)cols=[fin,...cols.filter(v=>v!==fin).sort((a,b)=>sgPeak(b)-sgPeak(a)||peakM(b)-peakM(a)).slice(0,13)];
+  cols.sort((a,b)=>a-b);
+  const nCol=cols.length,hidden=V-nCol;
+  const others=[...Array(V).keys()].filter(v=>v!==fin&&peak(v)>0).sort((a,b)=>peak(b)-peak(a)||a-b);
+  const shown=[fin,...others.slice(0,3)],rest=others.slice(3);
+  const lc=['var(--ink)','var(--s4)','var(--s5)','var(--s7)'],colOf=new Map(shown.map((t,j)=>[t,lc[j]]));
+  const lines=shown.map(t=>({t,name:tshort(t),col:colOf.get(t),cnt:tot[t]}));
+  if(rest.length){const o=new Float32Array(K+1);for(const t of rest)for(let f=0;f<=K;f++)o[f]+=tot[t][f];lines.push({t:-1,name:`${rest.length} other${rest.length>1?'s':''}`,col:'var(--mute)',cnt:o,other:true})}
+  for(const l of lines){l.p=new Array(K+1).fill(null);if(!l.other)for(let f=0;f<=K;f++)l.p[f]=pm(f,i,l.t)}
+  const tieOf=f=>{let bc=0;for(let v=0;v<V;v++)if(tot[v][f]>bc)bc=tot[v][f];if(bc<=0)return null;
+    const ts=[];for(let v=0;v<V;v++)if(tot[v][f]===bc)ts.push(v);return ts.length>1?{bc,ts}:null};
+  const each=n=>`${n} ${n===1?'vote':'votes'} each`;
+  const tied=(ld,tt)=>{const o=[ld,...tt.ts.filter(t=>t!==ld)];return o.slice(0,4).map(tcode).join(' = ')+(o.length>4?` = ${o.length-4} more`:'')};
+  const leadCell=k=>{const ld=lead[(k+1)*L+i],tt=tieOf(k+1);if(ld<0)return '<span class="note">none</span>';
+    return tt?`${tied(ld,tt)} <span class="tiel">tie, ${each(tt.bc)}</span>`:tcode(ld)};
+  const ldK=lead[K*L+i],tE=tieOf(K),endS=tE&&ldK>=0?tied(ldK,tE):'';
+  const st=settle[i],stTxt=st<=K?`Unchanged from step ${st} on${endS?` (votes tied at the end: ${endS}, ${each(tE.bc)})`:''}.`
+    :ldK<0?'No votes until the last step; decided only at final decoding.'
+    :endS?`Decided only at final decoding: the votes ended tied (${endS}, ${each(tE.bc)}), and the final token ${tE.ts.includes(fin)?'was drawn from m(N_K)':'drawn from m(N_K) is not among them'}.`
+    :'Decided only at final decoding (differs from the leader of N_K).';
+  const nS=sg.reduce((a,s)=>a+s[K],0),nB=bgv.reduce((a,s)=>a+s[K],0),nR=ev.filter(e=>e[3]===2).length;
+  const topK=k=>[...Array(V).keys()].sort((a,b)=>pm(k,i,b)-pm(k,i,a)).slice(0,3).map(t=>`${tcode(t)} ${pm(k,i,t).toFixed(2)}`).join(', ');
+  const fm=D.d.mols[D.d.mx0[K+1]];
+  const role=DROP.has(fin)?`it holds ${tname(fin)}, which decoding drops`:fm.pa&&fm.pa[i]>=0?`it writes atom ${fm.pa[i]+1} (${fm.a[fm.pa[i]][5]}) of the final molecule`
+    :fm.pb&&fm.pb[i]>=0?`it writes the bond between atoms ${fm.b[fm.pb[i]][0]+1} and ${fm.b[fm.pb[i]][1]+1} of the final molecule`
+    :fm.st!=='ok'?`it holds ${VOC[fin]} in the final string, which is not a valid molecule`:KIND[fin]===2?'it opens or closes a branch of the final SMILES':'it is part of the final string';
+  const sw=l=>`<i style="background:${l.col}"${l.other?' class="dash"':''}></i>`;
+  const rows={};for(const [k,t,c,kind] of ev){(rows[k]=rows[k]||[]).push(kind===2?'<b>reset</b>':`+${c}×${tcode(t)}${kind===1?' <span class="note">bg</span>':''}`)}
+  const ks=Object.keys(rows).map(Number).sort((a,b)=>a-b);
+  const body=ks.map(k=>`<tr><td class="num">${k+1}</td><td class="num">${lam[k].toFixed(2)}→${lam[k+1].toFixed(2)}</td><td>${rows[k].join(' ')}</td><td>${leadCell(k)}</td><td>${topK(k)}</td></tr>`).join('');
+  const mdl=D.kap===0;
+  $('detail').innerHTML=`<h2>Position ${i+1}: final ${tcode(fin)}</h2>
+  <p>In the final sample ${role}. ${stTxt} At step ${K}: ${nS+nB} ${nS+nB===1?'vote':'votes'} (${nS} drawn from the model's posterior${mdl?'':`, ${nB} κ background`})${nR?`, cleared by reset ${nR} ${nR===1?'time':'times'}`:''}. Posterior before final decoding: ${topK(K)}.</p>
+  <p class="pt">${kap>0?`Ballot at the current step: votes in N for each token (bottom part drawn from m, light top part κ background, spread over all 40 tokens; the grey line is the background expected per token, κΛ), and the posterior m the next votes are drawn from. Shown: the ${nCol} tokens that get model votes or m ≥ 0.02 here at some step${hidden?`; the other ${hidden} only collect background votes`:''}`:`Ballot at the current step: MDM reveals a position once, with a single vote that never changes; below, the posterior m it was drawn from. Shown: the ${nCol} tokens with a vote or m ≥ 0.02 here at some step`}</p>
+  <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes and posterior for the main tokens at this position"></svg></div>
+  <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):scode(l.t)}</span>`).join('')}${kap>0?'<span><i style="background:var(--mute);height:1px"></i>κΛ expected background per token</span>':''}</div>
+  <p class="pt">Vote counts over the steps (model + background${nR?'; drop when reset':''})</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="Vote counts of each token at this position over the steps"></svg></div>
+  <p class="pt">Posterior m of the same ${nCol} tokens at every step (colour ∝ √m)</p><div class="pfig heat" id="pf2"><canvas id="pc2"></canvas><svg id="ps2" role="img" aria-label="Posterior of the main tokens at this position over the steps"></svg></div>
+  <div class="ptip" id="ptip" hidden></div>
+  <details><summary>Vote history (${ks.length} ${ks.length===1?'step':'steps'} with votes)</summary><div class="scroll"><table class="hist"><thead><tr><th>Step</th><th>Λ</th><th>Votes this step</th><th>Leader after</th><th>m the votes were drawn from (top 3)</th></tr></thead><tbody>${body||'<tr><td colspan="5">This position received no votes on the grid</td></tr>'}</tbody></table></div>${ks.some(k=>tieOf(k+1))?'<p class="note">“=” marks tied vote counts. The string view keeps the earlier leader until one token pulls ahead; the final token is drawn from m(N_K), which can break a tie either way.</p>':''}</details>`;
+  const tip=$('ptip'),showTip=(e,html)=>{const box=$('detail').getBoundingClientRect();tip.innerHTML=html;tip.hidden=false;
+    tip.style.left=Math.max(4,Math.min(e.clientX-box.left+12,box.width-tip.offsetWidth-8))+'px';tip.style.top=(e.clientY-box.top+14)+'px'};
+  let X=null,bal=null;
+  const drawBallot=()=>{
+    const s=$('ps0');if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+    const f=Math.min(frame,K),ml=30,mr=6,cw=(W-ml-mr)/nCol,bw=Math.min(18,cw*0.62),hv=H*0.46,mid=hv+28,hp=H-mid-6;
+    const ymax=Math.max(1,...cols.map(v=>peak(v)),kap*lam[K]),Yv=c=>8+(hv-8)*(1-c/ymax),Yp=p=>mid+hp*(1-p);
+    let o=`<line x1="${ml}" x2="${W-mr}" y1="${hv}" y2="${hv}" stroke="var(--rule)"/><line x1="${ml}" x2="${W-mr}" y1="${mid+hp}" y2="${mid+hp}" stroke="var(--rule)"/>`;
+    o+=`<text x="${ml-6}" y="${Yv(ymax)+4}" text-anchor="end">${Math.round(ymax*10)/10}</text><text x="${ml-6}" y="${hv}" text-anchor="end">0</text><text x="${ml-6}" y="${mid+8}" text-anchor="end">m 1</text><text x="${ml-6}" y="${mid+hp}" text-anchor="end">0</text>`;
+    cols.forEach((v,c)=>{
+      const cx=ml+cw*(c+0.5),col=colOf.get(v)||'var(--mute)',a=sg[v][f],b=bgv[v][f],p=pm(f,i,v);
+      if(a>0)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yv(a).toFixed(1)}" width="${bw.toFixed(1)}" height="${(hv-Yv(a)).toFixed(1)}" fill="${col}"/>`;
+      if(b>0)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yv(a+b).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,Yv(a)-Yv(a+b)-(a>0?2:0)).toFixed(1)}" fill="${col}" fill-opacity=".35"/>`;
+      if(p>0.0005)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yp(p).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.5,mid+hp-Yp(p)).toFixed(1)}" fill="${col}"/>`;
+      const lab=ch(v);o+=`<text x="${cx.toFixed(1)}" y="${hv+16}" text-anchor="middle" style="${lab.length>3?'font-size:9px;':''}${v===fin?'fill:var(--ink);font-weight:700':''}">${esc(lab)}</text>`;
+    });
+    if(kap>0){const e=kap*lam[f];o+=`<line x1="${ml}" x2="${W-mr}" y1="${Yv(e).toFixed(1)}" y2="${Yv(e).toFixed(1)}" stroke="var(--mute)"/>`}
+    s.innerHTML=o;bal={ml,cw};
+  };
+  pdraw=()=>{
+    const s1=$('ps1'),s2=$('ps2'),cv=$('pc2');if(!s1||!s2)return;
+    const W=s1.clientWidth,H1=s1.clientHeight,H2=s2.clientHeight;if(!W)return;
+    const ml=40,mr=W<360?8:92,mt=8,mb=20;X=f=>ml+(W-ml-mr)*f/(K+1);
+    const ymax=Math.max(1,...lines.map(l=>Math.max(...l.cnt))),Y1=c=>mt+(H1-mt-mb)*(1-c/ymax);
+    const yv=ymax>=4?[0,Math.round(ymax/2),ymax]:[0,ymax];
+    let o1=yv.map(q=>`<line x1="${ml}" x2="${X(K+1)}" y1="${Y1(q)}" y2="${Y1(q)}" stroke="var(--rule)"/><text x="${ml-6}" y="${Y1(q)+4}" text-anchor="end">${q}</text>`).join('');
+    if(kap>0){let p=`M${X(0)},${Y1(0)}`;for(let f=1;f<=K;f++)p+=`H${X(f)}V${Y1(Math.min(ymax,kap*lam[f]))}`;p+=`H${X(K+1)}`;o1+=`<path d="${p}" fill="none" stroke="var(--mute)" stroke-width="1"/>`}
+    for(const l of [...lines].reverse()){const a=l.cnt;let p=`M${X(0)},${Y1(a[0])}`;for(let f=1;f<=K;f++)p+=`H${X(f)}V${Y1(a[f])}`;p+=`H${X(K+1)}`;
+      o1+=`<path d="${p}" fill="none" stroke="${l.col}" stroke-width="2"${l.other?' stroke-dasharray="4 3"':''} stroke-linejoin="round"/>`}
+    if(mr>40){const lab=lines.map(l=>({l,y:Y1(l.cnt[K])})).sort((a,b)=>a.y-b.y);
+      for(let j=1;j<lab.length;j++)lab[j].y=Math.max(lab[j].y,lab[j-1].y+15);
+      if(lab.length){lab[lab.length-1].y=Math.min(lab[lab.length-1].y,H1-mb);for(let j=lab.length-2;j>=0;j--)lab[j].y=Math.min(lab[j].y,lab[j+1].y-15)}
+      o1+=lab.map(({l,y})=>{const nm=l.other?l.name:VOC[l.t];return `<rect x="${X(K+1)+4}" y="${y-1.5}" width="10" height="3" rx="1.5" fill="${l.col}"/><text x="${X(K+1)+18}" y="${y+4}" style="fill:var(--ink)">${esc(nm.length>9?nm.slice(0,8)+'…':nm)}: ${Math.round(l.cnt[K])}</text>`}).join('')}
+    o1+=[0,Math.round(K/2),K].map(f=>`<text x="${X(f+0.5)}" y="${H1-4}" text-anchor="middle">${f}</text>`).join('');
+    o1+=`<line class="pc" y1="${mt}" y2="${H1-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line class="ph" y1="${mt}" y2="${H1-mb}" stroke="var(--mute)" visibility="hidden"/>`;
+    s1.innerHTML=o1;
+    const hm={x:ml,w:W-ml-mr,y:4,h:H2-24};
+    cv.width=K+1;cv.height=nCol;const ctx=cv.getContext('2d'),img=ctx.createImageData(K+1,nCol);
+    cols.forEach((v,r)=>{for(let f=0;f<=K;f++){const c=rampAt(D.mq[(f*L+i)*V+v]/255),o=(r*(K+1)+f)*4;img.data[o]=c[0];img.data[o+1]=c[1];img.data[o+2]=c[2];img.data[o+3]=255}});
+    ctx.putImageData(img,0,0);
+    Object.assign(cv.style,{left:hm.x+'px',top:hm.y+'px',width:hm.w+'px',height:hm.h+'px',right:'auto',bottom:'auto'});
+    const rh=hm.h/nCol;let o2='';
+    cols.forEach((v,r)=>{o2+=`<text x="${ml-6}" y="${(hm.y+rh*(r+0.5)+3.5).toFixed(1)}" text-anchor="end" style="font:10px ui-monospace,Menlo,monospace;stroke-width:0;${v===fin?'fill:var(--ink);font-weight:700':''}">${esc(ch(v))}</text>`});
+    o2+=[0,Math.round(K/2),K].map(f=>`<text x="${hm.x+hm.w*(f+0.5)/(K+1)}" y="${H2-4}" text-anchor="middle">${f}</text>`).join('');
+    o2+=`<line class="pc2" y1="${hm.y}" y2="${hm.y+hm.h}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    s2.innerHTML=o2;s2.dataset.geo=JSON.stringify(hm);
+    drawBallot();pframe();
+  };
+  pframe=()=>{
+    if(!X)return;drawBallot();
+    const xx=frame<=K?X(frame+0.5):X(K+1);for(const c of $('detail').querySelectorAll('.pc')){c.setAttribute('x1',xx);c.setAttribute('x2',xx)}
+    const g=$('ps2')&&$('ps2').dataset.geo?JSON.parse($('ps2').dataset.geo):null;
+    if(g){const x2=g.x+g.w*(Math.min(frame,K)+0.5)/(K+1);for(const c of $('detail').querySelectorAll('.pc2')){c.setAttribute('x1',x2);c.setAttribute('x2',x2)}}
+  };
+  const s1=$('ps1'),s2=$('ps2'),s0=$('ps0');
+  const fAt1=e=>{const r=s1.getBoundingClientRect(),W=r.width,mr=W<360?8:92;return Math.max(0,Math.min(K,Math.floor((e.clientX-r.left-40)/(W-40-mr)*(K+1))))};
+  s1.addEventListener('pointermove',e=>{if(!X)return;const f=fAt1(e),xx=X(f+0.5);for(const h of $('detail').querySelectorAll('.ph')){h.setAttribute('x1',xx);h.setAttribute('x2',xx);h.setAttribute('visibility','visible')}
+    showTip(e,`<b>Step ${f}</b>, Λ = ${lam[f].toFixed(3)}<br>`+lines.map(l=>sw(l)+`${esc(l.name)}: ${Math.round(l.cnt[f])} ${Math.round(l.cnt[f])===1?'vote':'votes'}`+(l.other?'':`, m ${l.p[f].toFixed(3)}`)).join('<br>')+(kap>0?`<br>κΛ = ${(kap*lam[f]).toFixed(2)} expected background per token`:''))});
+  s1.addEventListener('pointerleave',()=>{tip.hidden=true;for(const h of $('detail').querySelectorAll('.ph'))h.setAttribute('visibility','hidden')});
+  s1.addEventListener('click',e=>{stop();setFrame(fAt1(e))});
+  s2.addEventListener('pointermove',e=>{const g=JSON.parse(s2.dataset.geo||'null');if(!g)return;const r=s2.getBoundingClientRect(),f=Math.floor((e.clientX-r.left-g.x)/g.w*(K+1)),c=Math.floor((e.clientY-r.top-g.y)/g.h*nCol);
+    if(f<0||f>K||c<0||c>=nCol){tip.hidden=true;return}showTip(e,`<b>Step ${f}</b>: m(${esc(tname(cols[c]))}) = ${pm(f,i,cols[c]).toFixed(3)}`)});
+  s2.addEventListener('pointerleave',()=>{tip.hidden=true});
+  s2.addEventListener('click',e=>{const g=JSON.parse(s2.dataset.geo||'null');if(!g)return;const r=s2.getBoundingClientRect();stop();setFrame(Math.max(0,Math.min(K,Math.floor((e.clientX-r.left-g.x)/g.w*(K+1)))))});
+  s0.addEventListener('pointermove',e=>{if(!bal)return;const r=s0.getBoundingClientRect(),c=Math.floor((e.clientX-r.left-bal.ml)/bal.cw);if(c<0||c>=nCol){tip.hidden=true;return}
+    const v=cols[c],f=Math.min(frame,K),a=sg[v][f],b=bgv[v][f];showTip(e,`<b>${esc(tname(v))}</b> at step ${f}<br>${a+b} ${a+b===1?'vote':'votes'}: ${a} from the model${mdl?'':`, ${b} κ background`}<br>m = ${pm(f,i,v).toFixed(3)}`)});
+  s0.addEventListener('pointerleave',()=>{tip.hidden=true});
+  pdraw();
+}
+
+// ---------------------------------------------------------------- selection, playback, loading
+function select(i){if(!D||i<0||i>=D.L)return;sel=i;detail(i);render();kCursor()}
+function setFrame(f){if(!D)return;frame=Math.max(0,Math.min(D.F-1,f));render()}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+function play(){if(timer)return stop();if(frame>=D.F-1)frame=0;$('play').textContent='Pause';timer=setInterval(()=>{if(frame>=D.F-1)return stop();setFrame(frame+1)},Math.round(1000/fps))}
+function legend(){
+  const kinds=KN.map((n,j)=>`<span><span class="k t k${j}">${KS[j]}</span>${n}</span>`).join('');
+  $('legend').innerHTML=({
+    ev:kinds+`<span><span class="k t k3">eos</span>&lt;bos&gt; / &lt;eos&gt;</span><span><span class="k t k4">·</span>&lt;pad&gt;</span><span><span class="k t b">&nbsp;</span>no votes yet</span><span><span class="k t k0 n">N</span>first vote this step</span><span><span class="k t f">O</span>leading token changed this step</span><span><span class="k t k0 r">C</span>cleared by reset this step</span><span><span class="k t k0 tie">c</span>tied vote counts</span><span><span class="k t k1 err">1</span>where RDKit reports the error</span>`,
+    x0:`<span>each position shows the argmax of the posterior m, faded by its probability</span>`+kinds+`<span><span class="k t k0 chg">C</span>differs from the previous step's prediction</span><span><span class="k t k1 err">1</span>where RDKit reports the error</span>`,
+    ord:`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span><span><span class="k t r">dec</span>decided only at final decoding</span>`})[mode];
+}
+function texts(){
+  const {d,L,K}=D,m=d.meta,s=m.selection,ev_=s.eval,pc=x=>(100*x/L).toFixed(1)+'%';
+  const late=D.flips.slice(Math.floor(0.75*K)+1,K+1).reduce((a,b)=>a+b,0),allF=D.flips.slice(1,K+1).reduce((a,b)=>a+b,0);
+  const fm=d.mols[d.mx0[K+1]];
+  const molTxt=fm.st==='ok'?`The final string ${fm.s} is a valid molecule (QED ${fm.qed==null?'n/a':fm.qed.toFixed(2)}, ${fm.novel?'not in QM9':'a QM9 molecule'}).`
+    :`The final string ${fm.s||'(empty)'} is not a valid molecule: ${niceMsg(fm)}.`;
+  const from=(v,fv,who)=>v>=D.F?`${who} never ends as a valid molecule`:v===fv?`${who} is a valid molecule from step ${v===K+1?'“decode”':v} on`:`${who} is first valid at step ${fv===K+1?'“decode”':fv} and stays valid from step ${v===K+1?'“decode”':v} on`;
+  const when=fm.st==='ok'?` ${from(D.vfL,D.fvL,'The evidence leader')}; ${from(D.vfX,D.fvX,'x̂₀')}${D.kap===0?' (for MDM the same string)':''}.`:'';
+  $('find').textContent=(D.nDiff===0?`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`:
+    `${D.nDiff} of the ${L} positions (${pc(D.nDiff)}) showed a token other than their final one at some point`+(D.nReset?`, and ${D.nReset} positions were cleared by reset at least once`:'')+`. ${late} of the ${allF} changes of leading token come in the last quarter of the steps, and final decoding changes ${D.finalChg} more.`)+` ${molTxt}${when}`;
+  const evalTxt=`In the evaluation of this setting (${ev_.n} samples, seed ${ev_.seed}), ${pct(ev_.valid)} of the samples are valid molecules and ${pct(ev_.novel)} of those are not in QM9.`;
+  const pick=s.rule==='eye'?`Picked for a clear structure, not at random: of ${s.pool} samples drawn on CPU (seed ${m.seed}), ${s.n_valid} are valid molecules and ${s.n_valid_novel} of those are not in QM9; this one was picked by eye among those ${s.n_valid_novel}${s.why?` (${s.why})`:''}. ${evalTxt}`
+    :`A single random sample (seed ${m.seed}, the first of a batch of ${s.pool} drawn on CPU); MDM runs through the same sampler as PED, with its exact reveal step on the τ grid and the final decode x ~ m(N_K). ${evalTxt}`;
+  $('meta').textContent=`${D.label} (${m.ckpt}, step ${m.step}), κ = ${m.kappa}, τ grid T = ${m.steps}, top-p ${Number(m.top_p).toFixed(1)}, β = ${m.beta}${m.corrector?`, corrector ${m.corrector}`:''}, L = ${L}, Λ_max = ${m.lam_max.toFixed(2)}${m.model==='mdlm'?' (Λ_max = −log 10⁻³, as for MDM in the QM9 report)':''}. `+pick+' Not one of the evaluation samples.';
+}
+function defaultSel(){
+  const {K,L,ev,d}=D;let best=-1,bn=0;
+  for(let i=0;i<L;i++){if(DROP.has(d.x[i]))continue;let n=0;for(let f=1;f<=K+1;f++)if(ev[f*L+i]===3)n++;if(n>bn){bn=n;best=i}}
+  if(best>=0)return best;
+  const i=d.x.findIndex(t=>!DROP.has(t));return i>=0?i:0;
+}
+function setup(){
+  frame=D.F-1;stop();sel=-1;pframe=pdraw=null;
+  $('slider').max=D.F-1;texts();layoutSeq(true);drawKymo();drawChart();drawVQ();
+  select(defaultSel());
+}
+async function getJSON(url,label,my){
+  const r=await fetch(url);if(!r.ok)throw new Error(r.status);
+  if(!r.body||!r.body.getReader)return r.json();
+  const total=+r.headers.get('Content-Length')||0,rd=r.body.getReader(),chunks=[];let n=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);n+=value.length;
+    if(my===ticket)$('find').textContent=`Loading the ${label} trace: ${(n/1e6).toFixed(1)}${total?' / '+(total/1e6).toFixed(1):''} MB`}
+  const buf=new Uint8Array(n);let o=0;for(const c of chunks){buf.set(c,o);o+=c.length}
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+async function load(j,T){
+  stop();si=j;curT=T;const my=++ticket,f=fileOf(j,T),label=`${TRACES[j].label}, T=${T}`;
+  [...$('traces').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===j));
+  [...$('Ts').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.t===T));
+  try{if(!cache[f])cache[f]=build(await getJSON(f,label,my))}catch(e){console.error(e);if(my===ticket)$('find').textContent=`Could not load the ${label} trace.`;return}
+  if(my!==ticket)return;
+  D=cache[f];D.label=TRACES[j].label;setup();
+}
+$('traces').innerHTML=TRACES.map((t,j)=>`<button data-j="${j}" aria-pressed="false">${esc(t.label)}</button>`).join('');
+$('traces').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(+b.dataset.j,curT)});
+$('Ts').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(si,+b.dataset.t)});
+$('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fps=+b.dataset.fps;[...$('speed').children].forEach(x=>x.setAttribute('aria-pressed',x===b));if(timer){stop();play()}});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));legend();molButtons();molLegend();if(D){render();drawKymo();drawVQ()}});
+$('molcol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;molColor=b.dataset.c;[...$('molcol').children].forEach(x=>x.setAttribute('aria-pressed',x===b));molLegend();drawMol()});
+$('seq').addEventListener('click',e=>{const s=e.target.closest('.t');if(s&&D)select(+s.dataset.i)});
+$('smi').addEventListener('click',e=>{const s=e.target.closest('span[data-i]');if(s&&D)select(+s.dataset.i)});
+$('molsvg').addEventListener('click',e=>{const s=e.target.closest('.hit');if(s&&D)select(+s.dataset.i)});
+$('slider').addEventListener('input',e=>{stop();setFrame(+e.target.value)});
+$('first').onclick=()=>{stop();setFrame(0)};$('last').onclick=()=>{stop();setFrame(D.F-1)};
+$('prev').onclick=()=>{stop();setFrame(frame-1)};$('next').onclick=()=>{stop();setFrame(frame+1)};
+$('play').onclick=()=>play();
+$('chart').addEventListener('click',e=>{if(!chartX||!D)return;const r=$('chart').getBoundingClientRect();stop();setFrame(Math.round((e.clientX-r.left-34)/(r.width-42)*(D.F-1)))});
+const vtip=document.createElement('div');vtip.className='ptip';vtip.hidden=true;$('vqfig').appendChild(vtip);
+const stTxt=m=>m.st==='ok'?`valid, QED ${m.qed==null?'n/a':m.qed.toFixed(2)}`:m.st==='chem'?'parses, rejected':m.st==='syn'?'does not parse':'empty';
+$('vq').addEventListener('pointermove',e=>{if(!D||!vqG)return;const f=vqAt(e),h=$('vqhov'),x=vqG.ml+vqG.w*(f+0.5);h.setAttribute('x1',x);h.setAttribute('x2',x);h.setAttribute('visibility','visible');
+  const a=D.d.mols[D.d.mx0[f]],b=D.d.mols[D.d.mlead[f]];
+  vtip.innerHTML=`<b>${f>D.K?'Final decoding':'Step '+f}</b><br>x̂₀: <code>${esc(a.s||'(empty)')}</code> ${stTxt(a)}<br>leader: <code>${esc(b.s||'(empty)')}</code> ${stTxt(b)}`;vtip.hidden=false;
+  const r=$('vqfig').getBoundingClientRect();vtip.style.left=Math.max(4,Math.min(e.clientX-r.left+12,r.width-vtip.offsetWidth-8))+'px';vtip.style.top=(e.clientY-r.top+14)+'px'});
+$('vq').addEventListener('pointerleave',()=>{vtip.hidden=true;const h=$('vqhov');if(h)h.setAttribute('visibility','hidden')});
+$('vq').addEventListener('click',e=>{if(!D)return;stop();setFrame(vqAt(e))});
+const ktip=document.createElement('div');ktip.className='ptip';ktip.hidden=true;$('kfig').appendChild(ktip);
+$('ksvg').addEventListener('pointermove',e=>{if(!D)return;const a=kAt(e);if(!a){ktip.hidden=true;return}const {i,f}=a,t=D.lead[f*D.L+i],k=Math.min(f,D.K);
+  const val=mode==='ev'?`leader ${esc(tname(t))}${t>=0?` (${D.nv[f*D.L+i]} ${D.nv[f*D.L+i]===1?'vote':'votes'})`:''}`:mode==='x0'?(f>D.K?`final ${esc(tname(D.d.x[i]))}`:`x̂₀ ${esc(tname(D.x0[k*D.L+i]))}, m ${D.x0p[k*D.L+i].toFixed(2)}`):`final ${esc(tname(D.d.x[i]))}, settles at ${D.settle[i]>D.K?'decode':'step '+D.settle[i]}`;
+  ktip.innerHTML=`<b>Position ${i+1}</b>, ${f>D.K?'final decoding':'step '+f}: ${val}`;ktip.hidden=false;
+  const r=$('kfig').getBoundingClientRect();ktip.style.left=Math.max(4,Math.min(e.clientX-r.left+12,r.width-ktip.offsetWidth-8))+'px';ktip.style.top=(e.clientY-r.top+14)+'px'});
+$('ksvg').addEventListener('pointerleave',()=>{ktip.hidden=true});
+$('ksvg').addEventListener('click',e=>{const a=kAt(e);if(!a)return;stop();sel=a.i;detail(a.i);setFrame(a.f)});
+document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
+new ResizeObserver(()=>{if(D){drawChart();drawVQ()}}).observe($('fig'));
+new ResizeObserver(()=>{if(D){drawKymo();layoutSeq(false)}}).observe($('seq'));
+new ResizeObserver(()=>{if(pdraw)pdraw()}).observe($('detail'));
+new ResizeObserver(()=>{if(D){drawMol();drawVQ()}}).observe($('mol'));
+const recolor=()=>{colors();if(D){render();drawKymo();drawVQ();if(pdraw)pdraw()}};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolor);
+new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+colors();legend();molButtons();molLegend();noDetail();
+load(0,256);
+}
+</script>
 </body>
 </html>

@@ -9,7 +9,7 @@ voting for, what the model predicts, and when each position settles.
 | Page | Data | Status |
 |---|---|---|
 | [`protein/`](protein/) | UniRef50 protein sequences, 256-token window | ready |
-| [`qm9/`](qm9/) | QM9 molecules, SMILES of 32 tokens | in preparation |
+| [`qm9/`](qm9/) | QM9 molecules, SMILES of 32 tokens | ready |
 | [`owt/`](owt/) | OpenWebText, 1024 GPT-2 tokens, top-p 0.9 | ready |
 | [`owt2/`](owt2/) | OpenWebText, 1024 GPT-2 tokens, top-p 1.0 | ready |
 | [`lm1b/`](lm1b/) | One Billion Word text, 128 BERT tokens, top-p 1.0 | ready |
@@ -53,6 +53,43 @@ its samples were picked.
   final sample), `lam`, `tau`, `folds` and `atoms`. Each entry of `folds` covers one folded step:
   sequence, pTM, mean and per-residue pLDDT, and atom coordinates ×10 Å superposed on the final
   structure. `atoms` lists the atom names per residue type.
+
+## QM9 (`qm9/`)
+
+The protein page's layout for QM9 molecules: rows of 32 tokens (`yairschiff/qm9-tokenizer`, 40 ids) that
+hold `<bos>`, a SMILES string, `<eos>` and `<pad>`. A string is decoded as in the QM9 report: `<bos>`,
+`<eos>` and `<pad>` are dropped wherever they stand and RDKit parses the rest; valid = RDKit parses and
+sanitizes it.
+
+- **Views**: the token string as a grid coloured by token kind (atom / bond or ring closure / branch;
+  `bos`, `eos`, `·` = `<pad>`) in the three modes (evidence leader of N, model prediction x̂₀ faded by its
+  probability, settle time); a space-time map of the whole run in the same modes; the 2D structure of the
+  string the current view shows (the evidence leader, i.e. the leading token of N wherever a position has
+  votes and x̂₀ at the others; x̂₀; or the final sample coloured by settle time), with its decoded SMILES
+  under it. Atoms and bonds link to the token positions that write them (click either). A string that
+  parses but fails sanitizing (valence, aromaticity) is still drawn, with the atoms RDKit names marked; a
+  string that does not parse gets RDKit's message, and the token it points at is underlined. Two strips
+  give, at every step, whether x̂₀ and the evidence leader are valid molecules, and a chart their QED, with
+  the mean QED of the held-out 5% of QM9 (0.465) as reference.
+- **One position in full**: the ballot, vote counts and heat map of the protein page, over the tokens that
+  get model votes or m ≥ 0.02 at that position at some step (the other ids only collect κ background
+  votes, which are spread over all 40).
+- **Samplers**, in the page's order: PED κ = 0.03 + reset σ = 0.04 and PED κ = 0.03 (τ-leaping), the same
+  25k-step checkpoint (EMA weights), and MDM, the guidance-repository MDLM run of the QM9 report (EMA weights)
+  through the same loop as a κ = 0 posterior (reveal_step on the τ grid of LogLinear(0, −log 1e-3), as in
+  the report). τ grid, T ∈ {8, 16, 32, 64, 128, 256} (the report's grid), top-p 1.0, β = 1, seed 0, final
+  decode sampled from m(N_K). Drawn on CPU; the traced sampler gives exactly the samples of the evaluation
+  code for the same seed and batch.
+- **Which samples**: the PED traces are **picked for a clear structure, not at random**: for each setting
+  128 samples were drawn, and one of the valid molecules that are not in QM9 was picked by eye (the page
+  names the counts and what the molecule has, e.g. an aromatic ring). The MDM traces are single random
+  samples (the first of a batch of 16), valid or not. Each page also quotes the valid share of the 2048
+  evaluation samples of the same setting.
+- **Files**: `qm9/<sampler>_T<T>.json`, the protein format (`m` is (T+1, 32, 40)) without folds, plus
+  `mols` (one entry per distinct token row: SMILES `s`, status `st` = ok / chem / syn / empty, RDKit
+  message and marked positions, 2D atoms and bonds superposed on the final molecule, position → atom and
+  position → bond maps, QED, novelty) and, per frame 0 … T+1, `mx0` and `mlead`, the entries of x̂₀ and of
+  the evidence leader.
 
 ## OWT (`owt/`)
 
