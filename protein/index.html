@@ -124,7 +124,6 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
   <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/" aria-current="page">Protein</a><a href="../qm9/">Small molecule</a><a href="../owt/">Web text</a><a href="../lm1b/">News</a></nav>
   <h1>How one protein is generated, step by step</h1>
   <p class="find" id="find">Loading the sampling trace…</p>
-  <p class="sub" id="meta"></p>
   <div class="bar">
     <div class="seg" id="traces" role="group" aria-label="Sampler"></div>
     <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="16" aria-pressed="false">T = 16</button><button data-t="64" aria-pressed="false">T = 64</button><button data-t="512" aria-pressed="true">T = 512</button></div>
@@ -642,17 +641,11 @@ function legend(){
 function texts(){
   const {d,L,K}=D,m=d.meta,s=m.selection,pct=x=>(100*x/L).toFixed(1)+'%';
   const late=D.flips.slice(Math.floor(0.75*K)+1,K+1).reduce((a,b)=>a+b,0),allF=D.flips.slice(1,K+1).reduce((a,b)=>a+b,0);
-  const fin=D.folds[D.folds.length-1],wf=s.wellformed;
+  const wf=s.wellformed;
   const shape=wf?`It has ${D.len} residues, then <eos>`:`It is not well-formed: the decoded sequence stops at position ${D.len+1} (${tname(d.x[D.len])}), and residues follow later in the window`;
   $('find').textContent=(D.nDiff===0?`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`:
     `${D.nDiff} of the ${L} positions (${pct(D.nDiff)}) showed a token other than their final one at some point`+(D.nReset?`, and ${D.nReset} positions were cleared by reset at least once`:'')+`. ${late} of the ${allF} changes of leading token come in the last quarter of the steps, and final decoding changes ${D.finalChg} more.`)+
     ` ${shape}.`;
-  const dev=m.device==='cuda'?'GPU':'CPU';
-  const gate=`one <eos> then only <pad>, ${40}–${254} residues, residue entropy ≥ ${s.ent_min} nats and no run of more than ${s.hp_max} identical residues (the 5th and 99th percentiles of real UniRef50 sequences)`;
-  const pick=s.rule==='filter'?`Picked for a readable structure, not at random: of ${s.pool} samples drawn on ${dev}, the ${s.n_filter} that pass the gate (${gate}) were folded with ESMFold and the one with the highest pTM was chosen (pTM ${s.ptm.toFixed(2)}; median of the ${s.n_folded} folded: ${s.pool_ptm_median.toFixed(2)}).`
-    :s.rule==='wellformed'?`Picked for a readable structure, not at random: of ${s.pool} samples drawn on ${dev}, none passes the full gate (${gate}); the ${s.n_wellformed} with a well-formed layout and 40–254 residues were folded and the one with the highest pTM chosen (pTM ${s.ptm.toFixed(2)}; median ${s.pool_ptm_median.toFixed(2)}).`
-    :`None of the ${s.pool} samples drawn on ${dev} is well-formed (one <eos> then only <pad>, 40–254 residues)${m.model==='mdlm'?`; MDM rarely is at small T (0.1% at T = 16, 28% at T = 64 in the protein report)`:''}. Shown is the one whose residues before the first <eos>/<pad> fold with the highest pTM (${s.ptm.toFixed(2)}; median of the ${s.n_folded} folded: ${s.pool_ptm_median.toFixed(2)}).`;
-  $('meta').textContent=`${D.label} (${m.ckpt}, step ${m.step}), κ = ${m.kappa}, τ grid T = ${m.steps}, top-p ${m.top_p}${m.corrector?`, corrector ${m.corrector}`:''}, L = ${L}, Λ_max = ${m.lam_max.toFixed(2)}${m.model==='mdlm'?' (MDM\'s sampling ε = 1e-5)':''}. `+pick+' Not one of the evaluation samples.';
 }
 function defaultSel(){
   const {K,L,ev,d}=D;let best=-1,bn=0;
