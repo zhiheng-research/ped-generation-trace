@@ -60,11 +60,6 @@ h1{font:500 clamp(32px,4vw,50px)/1.08 Newsreader,Georgia,"PingFang SC","Noto San
     <p>OpenWebText documents of 1024 GPT-2 tokens. The text as it fills in, the model's prediction, the settle times, and the votes and posterior of any token over the steps.</p>
     <p class="meta">PED κ = 1e-6 + reset σ = 0.04 · PED κ = 1e-6 · MDM · top-p 0.9 · T = 8 … 512 (MDM: 64, 512)</p>
   </a>
-  <a class="card" href="owt2/">
-    <h2>OWT, top-p 1.0</h2>
-    <p>The same replay without truncating the posterior (top-p 1.0), with the PED model of the larger background rate κ = 1e-5, and MDM at every T.</p>
-    <p class="meta">PED κ = 1e-5 + reset σ = 0.04 · PED κ = 1e-5 · MDM · top-p 1.0 · T = 8 … 512</p>
-  </a>
   <a class="card" href="lm1b/">
     <h2>LM1B</h2>
     <p>One Billion Word text in 128 BERT tokens (lower case). The same replay as for OWT: the passage as it fills in, the model's prediction, the settle times, and the votes and posterior of any token over the steps.</p>
