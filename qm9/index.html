@@ -150,7 +150,6 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
   <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/" aria-current="page">Small molecule</a><a href="../owt/">Web text</a><a href="../lm1b/">News</a></nav>
   <h1>How one QM9 molecule is generated, step by step</h1>
   <p class="find" id="find">Loading the sampling trace…</p>
-  <p class="sub" id="meta"></p>
   <div class="bar">
     <div class="seg" id="traces" role="group" aria-label="Sampler"></div>
     <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="8" aria-pressed="false">T = 8</button><button data-t="16" aria-pressed="false">16</button><button data-t="32" aria-pressed="false">32</button><button data-t="64" aria-pressed="false">64</button><button data-t="128" aria-pressed="false">128</button><button data-t="256" aria-pressed="true">256</button></div>
@@ -697,16 +696,10 @@ function legend(){
     ord:`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span><span><span class="k t r">dec</span>decided only at final decoding</span>`})[mode];
 }
 function texts(){
-  const {d,L,K}=D,m=d.meta,s=m.selection,ev_=s.eval,pc=x=>(100*x/L).toFixed(1)+'%';
+  const {L,K}=D,pc=x=>(100*x/L).toFixed(1)+'%';
   const late=D.flips.slice(Math.floor(0.75*K)+1,K+1).reduce((a,b)=>a+b,0),allF=D.flips.slice(1,K+1).reduce((a,b)=>a+b,0);
   $('find').textContent=(D.nDiff===0?`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`:
     `${D.nDiff} of the ${L} positions (${pc(D.nDiff)}) showed a token other than their final one at some point`+(D.nReset?`, and ${D.nReset} positions were cleared by reset at least once`:'')+`. ${late} of the ${allF} changes of leading token come in the last quarter of the steps, and final decoding changes ${D.finalChg} more.`);
-  const evalTxt=`In the evaluation of this setting (${ev_.n} samples, seed ${ev_.seed}), ${pct(ev_.valid)} of the samples are valid molecules and ${pct(ev_.novel)} of those are not in QM9.`;
-  const nDraw=d.mlead.slice(0,K+1).filter(i=>d.mols[i].st==='ok'||d.mols[i].st==='chem').length;
-  const pick=s.rule==='eye'?`Picked for a clear structure, not at random: of ${s.pool} samples drawn on CPU (seed ${m.seed}), ${s.n_valid} are valid molecules and ${s.n_valid_novel} of those are not in QM9; this one was picked by eye among those ${s.n_valid_novel}${s.why?` (${s.why})`:''}. ${evalTxt}`
-    :s.rule==='leader'?`Picked, not at random, so that the evidence leader spells a molecule for much of the run: of ${s.pool} samples drawn on CPU (seed ${m.seed}), ${s.n_valid} are valid molecules and ${s.n_valid_novel} of those are not in QM9; this one was picked by eye among the ${s.shortlist} of those whose evidence-leader string can be drawn at the most steps${s.why?` (${s.why})`:''}. Its leader can be drawn at ${nDraw} of steps 0–${K}; for the median sample of the ${s.pool}, at ${s.lead_drawn_median}. ${evalTxt}`
-    :`A single random sample (seed ${m.seed}, the first of a batch of ${s.pool} drawn on CPU); MDM runs through the same sampler as PED, with its exact reveal step on the τ grid and the final decode x ~ m(N_K). ${evalTxt}`;
-  $('meta').textContent=`${D.label} (${m.ckpt}, step ${m.step}), κ = ${m.kappa}, τ grid T = ${m.steps}, top-p ${Number(m.top_p).toFixed(1)}, β = ${m.beta}${m.corrector?`, corrector ${m.corrector}`:''}, L = ${L}, Λ_max = ${m.lam_max.toFixed(2)}${m.model==='mdlm'?' (Λ_max = −log 10⁻³, as for MDM in the QM9 report)':''}. `+pick+' Not one of the evaluation samples.';
 }
 function defaultSel(){
   const {K,L,ev,d}=D;let best=-1,bn=0;
