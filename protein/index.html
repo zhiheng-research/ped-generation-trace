@@ -646,7 +646,7 @@ function texts(){
   const shape=wf?`It has ${D.len} residues, then <eos>`:`It is not well-formed: the decoded sequence stops at position ${D.len+1} (${tname(d.x[D.len])}), and residues follow later in the window`;
   $('find').textContent=(D.nDiff===0?`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`:
     `${D.nDiff} of the ${L} positions (${pct(D.nDiff)}) showed a token other than their final one at some point`+(D.nReset?`, and ${D.nReset} positions were cleared by reset at least once`:'')+`. ${late} of the ${allF} changes of leading token come in the last quarter of the steps, and final decoding changes ${D.finalChg} more.`)+
-    ` ${shape}`+(fin?`; ESMFold gives the final sample a pTM of ${fin.ptm.toFixed(2)}.`:'.');
+    ` ${shape}.`;
   const dev=m.device==='cuda'?'GPU':'CPU';
   const gate=`one <eos> then only <pad>, ${40}–${254} residues, residue entropy ≥ ${s.ent_min} nats and no run of more than ${s.hp_max} identical residues (the 5th and 99th percentiles of real UniRef50 sequences)`;
   const pick=s.rule==='filter'?`Picked for a readable structure, not at random: of ${s.pool} samples drawn on ${dev}, the ${s.n_filter} that pass the gate (${gate}) were folded with ESMFold and the one with the highest pTM was chosen (pTM ${s.ptm.toFixed(2)}; median of the ${s.n_folded} folded: ${s.pool_ptm_median.toFixed(2)}).`
