@@ -314,7 +314,7 @@ function render(){
   $('slider').value=f;$('slider').style.setProperty('--pct',(D.F>1?100*f/(D.F-1):0)+'%');
   $('stepbig').textContent=f<=K?`Step ${f} / ${K}`:'Final decoding';
   const lam=D.d.lam,tau=D.d.tau;
-  $('stepsub').textContent=f===0?'Λ = 0: no position has a vote yet':f<=K?`after ${f} updates: Λ = ${lam[f].toFixed(3)}, τ = ${tau[f].toFixed(3)}`:`x is sampled from m(N_K) (top-p ${D.d.meta.top_p})`;
+  $('stepsub').textContent=f===0?'Λ = 0: no position has a vote yet':f<=K?`after ${f} updates: Λ = ${lam[f].toFixed(3)}, τ = ${tau[f].toFixed(3)}`:'x is sampled from m(N_K)';
   const pc=v=>(100*v/L).toFixed(1)+'%',st=[
     ['Positions with votes',pc(D.voted[f])],['Revealed this step',D.reveals[f]],['Leader changes this step',D.flips[f]],
     ['Leader changes so far',D.flips.slice(0,f+1).reduce((a,b)=>a+b,0)],['Mean posterior entropy',D.ent[f].toFixed(3)+' nat'],
