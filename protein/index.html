@@ -41,9 +41,10 @@ button:focus-visible,input:focus-visible,.t:focus-visible{outline:3px solid var(
 .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ctl>button{min-width:44px;min-height:44px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);font:600 16px Inter,sans-serif;cursor:pointer}
 .ctl>button.play{background:var(--ink);color:var(--bg);padding:0 16px}
-.stepbox{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;min-width:16ch}
+.stepbox{display:flex;flex-direction:column;align-items:flex-start;gap:3px;flex:0 0 auto;width:17em}   /* fixed width, step over its note: longer numbers never rewrap the strip */
+#stepsub{white-space:nowrap}
 .big{font:700 clamp(24px,2.4vw,32px)/1 Newsreader,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.slide{flex:1 1 260px}
+.slide{flex:1 1 200px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:transparent;cursor:pointer;--pct:0%}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--deep) var(--pct),var(--rule) var(--pct))}
 input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--rule)}
@@ -82,6 +83,7 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 .mol{position:relative;height:340px;border-radius:6px;overflow:hidden;background:var(--bg);border:1px solid var(--rule)}
 .molhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+#moltitle{flex:1 1 100%}   /* the title keeps its own line, so its length never moves the buttons */
 .detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px}
 .detail p{margin:4px 0;font-size:14px}
 .plg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin:10px 0 2px}
@@ -428,11 +430,12 @@ async function molInit(){
   if(D)molLoad();
 }
 function foldAt(f,list){let best=null;for(const o of list){if(o.f<=f)best=o;else break}return best}
-function curFold(){   // the structure of the sequence the current view shows
+function foldFor(f){   // the structure of the sequence the current view shows at frame f
   if(mode==='ord')return D.folds.length?D.folds[D.folds.length-1]:null;
-  if(mode==='ev'&&D.foldsLead.length)return foldAt(frame,D.foldsLead);
-  return foldAt(frame,D.folds);
+  if(mode==='ev'&&D.foldsLead.length)return foldAt(f,D.foldsLead);
+  return foldAt(f,D.folds);
 }
+const curFold=()=>foldFor(frame);
 function molStyle(){
   if(!viewer||!molCur)return;
   const fd=molCur,grey=hex(C.blank),col=mode==='ord'?(a=>D.settle[a.resi-1]>frame?grey:hex(settleRGB(D.settle[a.resi-1])))
@@ -457,20 +460,14 @@ function molLoad(){   // new trace: frame the camera on the final structure firs
   molFrame(true);
 }
 let molKey='';
-function molFrame(force){
-  if(!D)return;
-  const fd=curFold(),K=D.K,fin=D.folds[D.folds.length-1],shown=fd&&fd.xyz?fd:null;
-  if(viewer){
-    const key=mode+(mode==='ord'?':'+D.settle.filter(s=>s<=frame).length:'');
-    if(shown!==molCur)molShow(fd);else if(force||key!==molKey)molStyle();
-    molKey=key;
-  }
-  const at=fd&&fd.f!==frame&&frame<=K?` (folded at step ${fd.f}; the current step is ${frame})`:'';
+function molTexts(f){   // title and note of the structure panel at frame f (no side effects)
+  const fd=foldFor(f),K=D.K,fin=D.folds[D.folds.length-1],shown=fd&&fd.xyz?fd:null;
+  const at=fd&&fd.f!==f&&f<=K?` (folded at step ${fd.f}; the current step is ${f})`:'';
   const tail=fin&&fd&&fd.f!==K+1?` Final sample: pTM ${fin.ptm.toFixed(3)}.`:'';
   let title='Structure',note='';
   if(mode==='ord'){
     title='Final structure, by settle time';
-    note=fin?`The final sample (ESMFold pTM ${fin.ptm.toFixed(3)}), coloured like the sequence: by the step from which each position's token no longer changes`+(frame<=K?`; grey = not settled yet at step ${frame}.`:'.'):'';
+    note=fin?`The final sample (ESMFold pTM ${fin.ptm.toFixed(3)}), coloured like the sequence: by the step from which each position's token no longer changes`+(f<=K?`; grey = not settled yet at step ${f}.`:'.'):'';
   }else if(mode==='ev'&&D.foldsLead.length){
     if(fd&&fd.f===K+1)title='Structure of the final sample';
     else if(fd)title=`Structure of the evidence leader at step ${fd.f}`;
@@ -484,7 +481,30 @@ function molFrame(force){
     note=!fd?'No structure yet: x̂₀ is empty or shorter than 10 residues (at step 0 every position\'s most likely token is <pad>).':
       `ESMFold: pTM ${fd.ptm.toFixed(3)}, mean pLDDT ${fd.plddt.toFixed(1)}, ${fd.seq.length} residues${at}.${tail}`;
   }
+  return [title,note];
+}
+function molFrame(force){
+  if(!D)return;
+  const fd=curFold(),shown=fd&&fd.xyz?fd:null;
+  if(viewer){
+    const key=mode+(mode==='ord'?':'+D.settle.filter(s=>s<=frame).length:'');
+    if(shown!==molCur)molShow(fd);else if(force||key!==molKey)molStyle();
+    molKey=key;
+  }
+  const [title,note]=molTexts(frame);
   $('moltitle').textContent=title;$('molnote').textContent=note;
+}
+let molResKey='';
+function reserveMol(){   // reserve the tallest title and note of this trace and view, so playback never reflows the page
+  if(!D)return;
+  const t=$('moltitle'),n=$('molnote'),key=[si,curT,mode,t.clientWidth,n.clientWidth].join('|');
+  if(key===molResKey||!n.clientWidth)return;
+  molResKey=key;t.style.minHeight=n.style.minHeight='';
+  const fs=new Set([0,D.K+1]);for(const o of [...D.folds,...D.foldsLead]){fs.add(o.f);if(o.f+1<=D.K)fs.add(o.f+1)}
+  const probe=src=>{const c=src.cloneNode(false);c.removeAttribute('id');Object.assign(c.style,{position:'absolute',visibility:'hidden',left:'0',top:'0',width:src.clientWidth+'px',minHeight:'0'});document.body.appendChild(c);return c};
+  const mt=probe(t),mn=probe(n);let ht=0,hn=0;
+  for(const f of fs){const [a,b]=molTexts(f);mt.textContent=a;mn.textContent=b;ht=Math.max(ht,mt.getBoundingClientRect().height);hn=Math.max(hn,mn.getBoundingClientRect().height)}
+  mt.remove();mn.remove();t.style.minHeight=Math.ceil(ht)+'px';n.style.minHeight=Math.ceil(hn)+'px';   // round up: fractional heights would still jitter
 }
 function molButtons(){   // the settle-time view fixes the colouring
   for(const b of $('molcol').children){b.disabled=mode==='ord';b.setAttribute('aria-pressed',mode==='ord'?'false':String(b.dataset.c===molColor))}
@@ -647,7 +667,7 @@ function defaultSel(){
 }
 function setup(){
   frame=D.F-1;stop();sel=-1;pframe=pdraw=null;
-  $('slider').max=D.F-1;texts();layoutSeq(true);drawKymo();drawChart();molLoad();
+  $('slider').max=D.F-1;texts();layoutSeq(true);drawKymo();drawChart();molLoad();reserveMol();
   select(defaultSel());
 }
 async function getJSON(url,label,my){
@@ -671,7 +691,7 @@ $('traces').innerHTML=TRACES.map((t,j)=>`<button data-j="${j}" aria-pressed="fal
 $('traces').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(+b.dataset.j,curT)});
 $('Ts').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(si,+b.dataset.t)});
 $('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fps=+b.dataset.fps;[...$('speed').children].forEach(x=>x.setAttribute('aria-pressed',x===b));if(timer){stop();play()}});
-$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));legend();molButtons();molLegend();if(D){render();drawKymo();molFrame(true)}});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));legend();molButtons();molLegend();if(D){reserveMol();render();drawKymo();molFrame(true)}});
 $('molcol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;molColor=b.dataset.c;[...$('molcol').children].forEach(x=>x.setAttribute('aria-pressed',x===b));molLegend();molStyle()});
 $('seq').addEventListener('click',e=>{const s=e.target.closest('.t');if(s&&D)select(+s.dataset.i)});
 $('slider').addEventListener('input',e=>{stop();setFrame(+e.target.value)});
@@ -691,6 +711,7 @@ new ResizeObserver(()=>{if(D)drawChart()}).observe($('fig'));
 new ResizeObserver(()=>{if(D){drawKymo();layoutSeq(false)}}).observe($('seq'));
 new ResizeObserver(()=>{if(pdraw)pdraw()}).observe($('detail'));
 new ResizeObserver(()=>{if(viewer){viewer.resize();viewer.render()}}).observe($('mol'));
+new ResizeObserver(()=>{if(D)reserveMol()}).observe(document.querySelector('.molbox'));
 const recolor=()=>{colors();if(viewer){viewer.setBackgroundColor(hex(C.bg));molStyle()}if(D){render();drawKymo();if(pdraw)pdraw()}};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolor);
 new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
