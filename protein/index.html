@@ -644,11 +644,9 @@ function texts(){
   const late=D.flips.slice(Math.floor(0.75*K)+1,K+1).reduce((a,b)=>a+b,0),allF=D.flips.slice(1,K+1).reduce((a,b)=>a+b,0);
   const fin=D.folds[D.folds.length-1],wf=s.wellformed;
   const shape=wf?`It has ${D.len} residues, then <eos>`:`It is not well-formed: the decoded sequence stops at position ${D.len+1} (${tname(d.x[D.len])}), and residues follow later in the window`;
-  const rp=repeatOf(fin?fin.seq:'');
   $('find').textContent=(D.nDiff===0?`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`:
     `${D.nDiff} of the ${L} positions (${pct(D.nDiff)}) showed a token other than their final one at some point`+(D.nReset?`, and ${D.nReset} positions were cleared by reset at least once`:'')+`. ${late} of the ${allF} changes of leading token come in the last quarter of the steps, and final decoding changes ${D.finalChg} more.`)+
-    ` ${shape}`+(fin?`; ESMFold gives the final sample a pTM of ${fin.ptm.toFixed(2)}.`:'.')+
-    (rp?` Its sequence is a tandem repeat: the stretch ${rp[0]} occurs ${rp[1]} times, and repeats like this fold with high confidence.`:'');
+    ` ${shape}`+(fin?`; ESMFold gives the final sample a pTM of ${fin.ptm.toFixed(2)}.`:'.');
   const dev=m.device==='cuda'?'GPU':'CPU';
   const gate=`one <eos> then only <pad>, ${40}–${254} residues, residue entropy ≥ ${s.ent_min} nats and no run of more than ${s.hp_max} identical residues (the 5th and 99th percentiles of real UniRef50 sequences)`;
   const pick=s.rule==='filter'?`Picked for a readable structure, not at random: of ${s.pool} samples drawn on ${dev}, the ${s.n_filter} that pass the gate (${gate}) were folded with ESMFold and the one with the highest pTM was chosen (pTM ${s.ptm.toFixed(2)}; median of the ${s.n_folded} folded: ${s.pool_ptm_median.toFixed(2)}).`
@@ -656,9 +654,6 @@ function texts(){
     :`None of the ${s.pool} samples drawn on ${dev} is well-formed (one <eos> then only <pad>, 40–254 residues)${m.model==='mdlm'?`; MDM rarely is at small T (0.1% at T = 16, 28% at T = 64 in the protein report)`:''}. Shown is the one whose residues before the first <eos>/<pad> fold with the highest pTM (${s.ptm.toFixed(2)}; median of the ${s.n_folded} folded: ${s.pool_ptm_median.toFixed(2)}).`;
   $('meta').textContent=`${D.label} (${m.ckpt}, step ${m.step}), κ = ${m.kappa}, τ grid T = ${m.steps}, top-p ${m.top_p}${m.corrector?`, corrector ${m.corrector}`:''}, L = ${L}, Λ_max = ${m.lam_max.toFixed(2)}${m.model==='mdlm'?' (MDM\'s sampling ε = 1e-5)':''}. `+pick+' Not one of the evaluation samples.';
 }
-function repeatOf(seq){   // most frequent 10-residue stretch, if it occurs at least 3 times
-  const c=new Map();let best=null;for(let i=0;i+10<=seq.length;i++){const k=seq.substr(i,10),n=(c.get(k)||0)+1;c.set(k,n);if(!best||n>best[1])best=[k,n]}
-  return best&&best[1]>=3?best:null}
 function defaultSel(){
   const {K,L,ev,d}=D;let best=-1,bn=0;
   for(let i=0;i<L;i++){let n=0;for(let f=1;f<=K+1;f++)if(ev[f*L+i]===3)n++;if(n>bn||(n===bn&&n>0&&i<D.len&&best>=D.len)){bn=n;best=i}}
