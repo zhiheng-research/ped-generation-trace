@@ -11,7 +11,6 @@ voting for, what the model predicts, and when each position settles.
 | [`protein/`](protein/) | UniRef50 protein sequences, 256-token window | ready |
 | [`qm9/`](qm9/) | QM9 molecules, SMILES of 32 tokens | ready |
 | [`owt/`](owt/) | OpenWebText, 1024 GPT-2 tokens, top-p 0.9 | ready |
-| [`owt2/`](owt2/) | OpenWebText, 1024 GPT-2 tokens, top-p 1.0 | ready |
 | [`lm1b/`](lm1b/) | One Billion Word text, 128 BERT tokens, top-p 1.0 | ready |
 
 The root `index.html` links the pages; each page links back. Every page is plain HTML/JS with no
@@ -113,22 +112,11 @@ sanitizes it.
 | File | Contents |
 |---|---|
 | `owt/gpt2_byte_tokens.json` | The 344 GPT-2 tokens that are not valid UTF-8 on their own (pieces of characters such as curly quotes), as hex bytes, so the page can decode them together. |
-| `owt/<sampler>_T<T>_topp0.9_s0.json`, `owt2/<sampler>_T<T>_topp1.0_s0.json` | One trace: for every step, the posterior's top-k tokens and probabilities and its entropy at every position (`top_tok`, `top_p`, `ent`), and the change N<sub>k+1</sub> − N<sub>k</sub> as sparse (position, token, count) triples (`dpos`, `dtok`, `dcnt`); also the Λ and τ grids, the final tokens `x`, and a token-id → string table (GPT-2 tokenizer). |
-
-## OWT at top-p 1.0 (`owt2/`)
-
-The same page and file format as `owt/`, with sampling at top-p 1.0 (no truncation of the posterior) and the
-PED model of the larger background rate κ = 1e-5: PED κ = 1e-5 + reset σ = 0.04, PED κ = 1e-5, and MDM, all at
-T ∈ {8, 16, 32, 64, 128, 256, 512}. The PED traces are picked for readability. At T = 512 (and for PED at
-T = 256, from 512 samples) this was done as for `owt/`. At T = 8 … 256 the pools were enlarged with a second
-seed (512 to 3072 samples per T), an LLM judge (Qwen2.5-7B-Instruct) scored every sample for coherence, the
-traces of the best-scored and the lowest-perplexity samples were kept, and those were read by hand; every PED
-trace is a single document. The MDM traces are single random samples drawn on GPU. At top-p 1.0 and small T
-even the most readable samples are rough; each page says how its sample was chosen.
+| `owt/<sampler>_T<T>_topp0.9_s0.json` | One trace: for every step, the posterior's top-k tokens and probabilities and its entropy at every position (`top_tok`, `top_p`, `ent`), and the change N<sub>k+1</sub> − N<sub>k</sub> as sparse (position, token, count) triples (`dpos`, `dtok`, `dcnt`); also the Λ and τ grids, the final tokens `x`, and a token-id → string table (GPT-2 tokenizer). |
 
 ## LM1B (`lm1b/`)
 
-The page of `owt2/` for the One Billion Word benchmark (LM1B): sequences of 128 `bert-base-uncased` tokens,
+The page of `owt/` for the One Billion Word benchmark (LM1B): sequences of 128 `bert-base-uncased` tokens,
 so the text is lower case. Word pieces are joined for display (`##` pieces onto the previous piece, no space
 before closing punctuation, `it's`, `non-cash`, `3.9`, `1,000`); the detail panel shows the pieces as they are.
 LM1B rows are single sentences padded with `[PAD]`, and neither model is trained to predict `[PAD]`, so a
