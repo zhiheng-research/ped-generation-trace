@@ -93,7 +93,7 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .pt{font-size:13px;color:var(--mute);margin:12px 0 0}
 .pfig{position:relative;height:160px}
 .pfig.small{height:110px}
-.pfig.ballot{height:200px}
+.pfig.ballot{height:170px}
 .pfig.heat{height:252px}
 .pfig svg,.pfig canvas{position:absolute;inset:0;width:100%;height:100%}
 .pfig svg{cursor:crosshair}
@@ -552,8 +552,8 @@ function detail(i){
   const mdl=D.kap===0;
   $('detail').innerHTML=`<h2>Position ${i+1}: final ${tcode(fin)}${esc(fnm)}</h2>
   <p>${esc(where[0].toUpperCase()+where.slice(1))}. ${stTxt} At step ${K}: ${nS+nB} ${nS+nB===1?'vote':'votes'} (${nS} drawn from the model's posterior${mdl?'':`, ${nB} κ background`})${nR?`, cleared by reset ${nR} ${nR===1?'time':'times'}`:''}. Posterior before final decoding: ${topK(K)}.</p>
-  <p class="pt">${kap>0?'Ballot at the current step: votes in N for each of the 22 tokens (bottom part drawn from m, light top part κ background; the grey line is the background expected per token, κΛ), and the posterior m the next votes are drawn from':'Ballot at the current step: MDM reveals a position once, with a single vote that never changes; below, the posterior m it was drawn from'}</p>
-  <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes and posterior for every token at this position"></svg></div>
+  <p class="pt">${kap>0?'Votes in N for each of the 22 tokens at the current step (lighter top part: κ background votes; grey line: the background expected per token, κΛ)':'Votes for each of the 22 tokens at the current step: MDM reveals a position once, with a single vote that never changes'}</p>
+  <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes for every token at this position at the current step"></svg></div>
   <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):tcode(l.t)}</span>`).join('')}${kap>0?'<span><i style="background:var(--mute);height:1px"></i>κΛ expected background per token</span>':''}</div>
   <p class="pt">Vote counts over the steps${nR?' (drop when reset)':''}</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="Vote counts of each token at this position over the steps"></svg></div>
   <p class="pt">Posterior m over all 22 tokens and every step (colour ∝ √m)</p><div class="pfig heat" id="pf2"><canvas id="pc2"></canvas><svg id="ps2" role="img" aria-label="Posterior of every token at this position over the steps"></svg></div>
@@ -563,22 +563,23 @@ function detail(i){
     tip.style.left=Math.max(4,Math.min(e.clientX-box.left+12,box.width-tip.offsetWidth-8))+'px';tip.style.top=(e.clientY-box.top+14)+'px'};
   let X=null,bal=null;
   // ballot: one column per token; votes above, posterior below, same column order
-  const drawBallot=()=>{
+  const drawBallot=()=>{   // live vote counts of all 22 tokens at the current step
     const s=$('ps0');if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
-    const f=Math.min(frame,K),ml=30,mr=6,cw=(W-ml-mr)/V,bw=Math.min(18,cw*0.62),hv=H*0.48,mid=hv+24,hp=H-mid-6;
-    const ymax=Math.max(1,...Array.from({length:V},(_,v)=>peak(v))),Yv=c=>8+(hv-8)*(1-c/ymax),Yp=p=>mid+hp*(1-p);
-    let o=`<line x1="${ml}" x2="${W-mr}" y1="${hv}" y2="${hv}" stroke="var(--rule)"/><line x1="${ml}" x2="${W-mr}" y1="${mid+hp}" y2="${mid+hp}" stroke="var(--rule)"/>`;
-    o+=`<text x="${ml-6}" y="${Yv(ymax)+4}" text-anchor="end">${ymax}</text><text x="${ml-6}" y="${hv}" text-anchor="end">0</text><text x="${ml-6}" y="${mid+8}" text-anchor="end">m 1</text><text x="${ml-6}" y="${mid+hp}" text-anchor="end">0</text>`;
+    const f=Math.min(frame,K),ml=30,mr=6,mt=16,mb=22,cw=(W-ml-mr)/V,bw=Math.min(18,cw*0.62),base=H-mb;
+    const ymax=Math.max(1,...Array.from({length:V},(_,v)=>peak(v))),Y=c=>mt+(base-mt)*(1-c/ymax);
+    const ticks=ymax>=4?[0,Math.round(ymax/2),ymax]:[0,ymax];
+    let o=ticks.map(q=>`<line x1="${ml}" x2="${W-mr}" y1="${Y(q).toFixed(1)}" y2="${Y(q).toFixed(1)}" stroke="var(--rule)"/><text x="${ml-6}" y="${(Y(q)+4).toFixed(1)}" text-anchor="end">${q}</text>`).join('');
+    if(kap>0){const e=kap*lam[f];if(e<=ymax)o+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(e).toFixed(1)}" y2="${Y(e).toFixed(1)}" stroke="var(--mute)"/>`}
     for(let v=0;v<V;v++){
-      const cx=ml+cw*(v+0.5),c=colOf.get(v)||'var(--mute)',a=sg[v][f],b=bgv[v][f],p=pm(f,i,v);
-      if(a>0)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yv(a).toFixed(1)}" width="${bw.toFixed(1)}" height="${(hv-Yv(a)).toFixed(1)}" fill="${c}"/>`;
-      if(b>0)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yv(a+b).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,Yv(a)-Yv(a+b)-(a>0?2:0)).toFixed(1)}" fill="${c}" fill-opacity=".35"/>`;
-      if(p>0.0005)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yp(p).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.5,mid+hp-Yp(p)).toFixed(1)}" fill="${c}"/>`;
-      o+=`<text x="${cx.toFixed(1)}" y="${hv+16}" text-anchor="middle" style="${v===fin?'fill:var(--ink);font-weight:700':''}">${esc(ch(v))}</text>`;
+      const cx=ml+cw*(v+0.5),c=colOf.get(v)||'var(--mute)',a=sg[v][f],b=bgv[v][f],n=a+b,x=(cx-bw/2).toFixed(1);
+      if(a>0)o+=`<rect x="${x}" y="${Y(a).toFixed(1)}" width="${bw.toFixed(1)}" height="${(base-Y(a)).toFixed(1)}" fill="${c}"/>`;
+      if(b>0)o+=`<rect x="${x}" y="${Y(n).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,Y(a)-Y(n)-(a>0?2:0)).toFixed(1)}" fill="${c}" fill-opacity=".35"/>`;
+      if(n>0)o+=`<text x="${cx.toFixed(1)}" y="${(Y(n)-4).toFixed(1)}" text-anchor="middle" style="fill:var(--ink);font-size:11px">${n}</text>`;
+      o+=`<text x="${cx.toFixed(1)}" y="${base+15}" text-anchor="middle" style="${v===fin?'fill:var(--ink);font-weight:700':''}">${esc(ch(v))}</text>`;
     }
-    if(kap>0){const e=kap*lam[f];if(e<=ymax)o+=`<line x1="${ml}" x2="${W-mr}" y1="${Yv(e).toFixed(1)}" y2="${Yv(e).toFixed(1)}" stroke="var(--mute)"/>`}
     s.innerHTML=o;bal={ml,cw};
   };
+
   pdraw=()=>{
     const s1=$('ps1'),s2=$('ps2'),cv=$('pc2');if(!s1||!s2)return;
     const W=s1.clientWidth,H1=s1.clientHeight,H2=s2.clientHeight;if(!W)return;
