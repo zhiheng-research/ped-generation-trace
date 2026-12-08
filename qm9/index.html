@@ -699,11 +699,8 @@ function legend(){
 function texts(){
   const {d,L,K}=D,m=d.meta,s=m.selection,ev_=s.eval,pc=x=>(100*x/L).toFixed(1)+'%';
   const late=D.flips.slice(Math.floor(0.75*K)+1,K+1).reduce((a,b)=>a+b,0),allF=D.flips.slice(1,K+1).reduce((a,b)=>a+b,0);
-  const fm=d.mols[d.mx0[K+1]];
-  const molTxt=fm.st==='ok'?`The final string ${fm.s} is a valid molecule (QED ${fm.qed==null?'n/a':fm.qed.toFixed(2)}, ${fm.novel?'not in QM9':'a QM9 molecule'}).`
-    :`The final string ${fm.s||'(empty)'} is not a valid molecule: ${niceMsg(fm)}.`;
   $('find').textContent=(D.nDiff===0?`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`:
-    `${D.nDiff} of the ${L} positions (${pc(D.nDiff)}) showed a token other than their final one at some point`+(D.nReset?`, and ${D.nReset} positions were cleared by reset at least once`:'')+`. ${late} of the ${allF} changes of leading token come in the last quarter of the steps, and final decoding changes ${D.finalChg} more.`)+` ${molTxt}`;
+    `${D.nDiff} of the ${L} positions (${pc(D.nDiff)}) showed a token other than their final one at some point`+(D.nReset?`, and ${D.nReset} positions were cleared by reset at least once`:'')+`. ${late} of the ${allF} changes of leading token come in the last quarter of the steps, and final decoding changes ${D.finalChg} more.`);
   const evalTxt=`In the evaluation of this setting (${ev_.n} samples, seed ${ev_.seed}), ${pct(ev_.valid)} of the samples are valid molecules and ${pct(ev_.novel)} of those are not in QM9.`;
   const nDraw=d.mlead.slice(0,K+1).filter(i=>d.mols[i].st==='ok'||d.mols[i].st==='chem').length;
   const pick=s.rule==='eye'?`Picked for a clear structure, not at random: of ${s.pool} samples drawn on CPU (seed ${m.seed}), ${s.n_valid} are valid molecules and ${s.n_valid_novel} of those are not in QM9; this one was picked by eye among those ${s.n_valid_novel}${s.why?` (${s.why})`:''}. ${evalTxt}`
