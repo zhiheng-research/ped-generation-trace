@@ -11,7 +11,7 @@ voting for, what the model predicts, and when each position settles.
 | [`protein/`](protein/) | UniRef50 protein sequences, 256-token window | ready |
 | [`qm9/`](qm9/) | QM9 molecules, SMILES of 32 tokens | ready |
 | [`owt/`](owt/) | OpenWebText, 1024 GPT-2 tokens, top-p 0.9 | ready |
-| [`lm1b/`](lm1b/) | One Billion Word text, 128 BERT tokens, top-p 1.0 | ready |
+| [`lm1b/`](lm1b/) | One Billion Word text, 128 BERT tokens, top-p 0.9 | ready |
 
 The root `index.html` links the pages; each page links back. The preview on each of its cards (the final
 protein structure, the final molecule, the start of each text sample) is drawn from `cover.json`, which is
@@ -124,20 +124,21 @@ before closing punctuation, `it's`, `non-cash`, `3.9`, `1,000`); the detail pane
 LM1B rows are single sentences padded with `[PAD]`, and neither model is trained to predict `[PAD]`, so a
 sample fills all 128 positions, normally as one `[CLS] … [SEP]` span of a few sentences.
 
-- **Samplers**, in the page's order: PED κ = 1e-5 + reset σ = 0.04, PED κ = 1e-5 (τ-leaping), both from the
+- **Samplers**, in the page's order: PED κ = 1e-6 + reset σ = 0.04, PED κ = 1e-6 (τ-leaping), both from the
   same 200k-step checkpoint, and MDM, our 200k-step LM1B run of the MDLM code (EMA weights), which goes
   through the same loop as a κ = 0 posterior (reveal_step on the τ grid of LogLinear(0, −log 1e-5), MDLM's
-  ancestral sampler on its uniform t grid). τ grid, top-p 1.0, T ∈ {8, 16, 32, 64, 128, 256, 512}, final
-  decode sampled from m(N_K).
+  ancestral sampler on its uniform t grid). τ grid, top-p 0.9, T ∈ {8, 16, 32, 64, 128, 256, 512, 1024}, final
+  decode sampled from m(N_K) (top-p 0.9).
 - **Which samples**: every PED trace is **picked for readability, not at random**. For each sampler and T, a
-  pool was drawn on GPU (2048 samples at T ≤ 64, 1024 at T ≥ 128; PED + reset at T = 512 from a second pool of
-  4096, seed 1, drawn after the first pool of 1024 had been read), scored by GPT-2 Large perplexity of the
-  decoded text and by unigram entropy, and the lowest-perplexity ones with entropy ≥ 4.18 (the 5th percentile
-  of real LM1B text packed to 128 tokens) were read; the one shown is the most coherent, logically connected
-  passage among those read, without invented quotes from real people. The page gives its perplexity, its
-  rank among the samples that pass the entropy cut and in the whole pool, and the median of the pool. Without
-  the reset corrector and at small T even the most readable samples are rough (pool medians of GPT-2 Large
-  perplexity 230–375, against 109 for PED + reset at T = 512). The MDM traces are single random samples drawn
-  on GPU (the first of a batch, seed 0).
-- **Files**: `lm1b/<sampler>_T<T>_topp1.0_s0.json`, the format of `owt/`; the token-id → string table holds
+  pool was drawn on GPU (2048 samples at T ≤ 256; at T = 512, 2048 for PED + reset and 1024 for PED; at
+  T = 1024, 1536 and 1024; at T ≤ 32 a second pool of 6144, seed 1, was drawn as well) and scored by GPT-2 Large
+  perplexity of the decoded text and by unigram entropy. Among the samples with entropy ≥ 4.18 (the 5th
+  percentile of real LM1B text packed to 128 tokens), the lowest-perplexity ones were kept with their traces and
+  ranked by an LLM judge (Qwen2.5-7B-Instruct asked to rate the passage's coherence from 1 to 9; a reading
+  aid only); the best-judged and lowest-perplexity ones were read, and the one shown is the most coherent,
+  logically connected passage among those read, without invented quotes from real people. The page gives its
+  perplexity, its rank among the samples that pass the entropy cut and in the whole pool, and the median of the
+  pool. At small T even the most readable samples are rough. The MDM traces are single random samples drawn on
+  GPU (the first of a batch, seed 0).
+- **Files**: `lm1b/<sampler>_T<T>_topp0.9_s0.json`, the format of `owt/`; the token-id → string table holds
   the raw BERT word pieces.
