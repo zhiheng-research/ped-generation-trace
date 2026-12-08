@@ -10,10 +10,10 @@
 /* VOICE work: a lab notebook figure, dense and exact
    IDEA a typesetter's galley: every token slot is reserved at its final width and fills in as evidence arrives
    PICTURE the 1024-token page itself, recoloured per step; a strip chart of reveals and flips under it
-   COLOUR white / black, one mint field (#b8f5d0) for "new this step", inverted ink for "changed its token"
+   COLOUR warm paper / ink, one mint field (#b8f5d0) for "new this step", inverted ink for "changed its token"
    TYPE Newsreader for title and text, Inter for controls and figures in tiles
    LAYOUT laptop: galley left (2/3), step panel right; phone: title, galley, controls, chart, detail */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--rule:light-dark(#dcdedd,#2c2f2e);--blank:light-dark(#e4e6e5,#262928);--mint:light-dark(#b8f5d0,#1f6b47);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f6f7f6,#151716);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05)}
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#121110);--ink:light-dark(#1c1b18,#ebe7de);--mute:light-dark(#6f6a61,#a39e94);--rule:light-dark(#d8d3c7,#38352f);--blank:light-dark(#e6e2d9,#282622);--mint:light-dark(#b8f5d0,#1f6b47);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f3f0e8,#1a1917);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -101,7 +101,7 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
 </head>
 <body>
 <header class="band" style="padding-bottom:8px">
-  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/">QM9</a><a href="../owt/" aria-current="page">OWT</a><a href="../lm1b/">LM1B</a></nav>
+  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/">Small molecule</a><a href="../owt/" aria-current="page">Web text</a><a href="../lm1b/">News</a></nav>
   <h1>How one OWT sample is generated, step by step</h1>
   <p class="find" id="find">Loading the sampling trace…</p>
   <p class="sub" id="meta"></p>

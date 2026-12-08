@@ -4,70 +4,196 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PED generation traces</title>
+<meta name="description" content="Step-by-step replays of how Poisson Evidence Diffusion (PED) generates proteins, molecules and text, next to masked diffusion.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400..600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&display=swap">
 <style>
-/* the index of the trace pages: same tokens, type and voice as the pages themselves */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--rule:light-dark(#dcdedd,#2c2f2e);--blank:light-dark(#e4e6e5,#262928);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f6f7f6,#151716)}
+/* VOICE the title page of a set of interactive figures: quiet, centred, set like a book
+   IDEA four plates, each a picture of its own final sample, drawn from the traces the page replays
+   COLOUR warm paper and ink, hairline rules; pLDDT in AlphaFold bands; text previews shaded by settle time
+   TYPE Newsreader throughout, letter-spaced capitals for labels */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#121110);--ink:light-dark(#1c1b18,#ebe7de);--mute:light-dark(#6f6a61,#a39e94);--rule:light-dark(#d8d3c7,#38352f);--panel:light-dark(#f3f0e8,#1a1917);--deep:light-dark(#0f5132,#b8f5d0);
+  --af0:light-dark(#0053D6,#2f7cf0);
+  --eN:light-dark(#257de0,#338ced);--eO:light-dark(#ec4647,#eb6263);--eF:light-dark(#008a17,#00a888);
+  --serif:Newsreader,Georgia,"Times New Roman",serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
-.band{padding:clamp(24px,3.5vw,48px) max(4vw,16px)}
-h1{font:700 clamp(30px,3.8vw,46px)/1.05 Newsreader,Inter,sans-serif;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance;max-width:24ch}
-.lead{margin:0;max-width:70ch;font-size:18px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;padding-top:4px}
-.card{display:flex;flex-direction:column;gap:8px;border:1px solid var(--rule);border-radius:8px;padding:20px 22px;color:inherit;text-decoration:none;background:var(--bg);transition:border-color .15s}
-.card:hover{border-color:var(--ink)}
-.card:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
-.card h2{font:700 26px/1.1 Newsreader,sans-serif;margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.card h2::after{content:"→";font:500 22px Inter,sans-serif;color:var(--mute)}
-.card p{margin:0;font-size:15px}
-.card .meta{color:var(--mute);font-size:13px;margin-top:auto;padding-top:8px;border-top:1px solid var(--rule)}
-.card.soon{background:var(--panel)}
-.badge{display:inline-block;border:1px solid var(--mute);border-radius:999px;padding:0 9px;font-size:12px;font-weight:500;color:var(--mute)}
-.note{color:var(--mute);font-size:14px;max-width:80ch}
-.note a{color:inherit}
-/* type: Newsreader (OFL) for titles and text; Inter for controls, figures in tiles, tables, tooltips and chart ticks;
-   monospace for tokens. Newsreader sets smaller than Inter at the same size, so text sizes go up a step. */
-body{font-family:Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;font-size:17px;font-optical-sizing:auto}
-h1{font:500 clamp(32px,4vw,50px)/1.08 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;letter-spacing:-.01em}
-.lead{font-size:20px}
-.card h2{font:500 28px/1.1 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif}
-.card p{font-size:16.5px}
-.card .meta,.badge{font-family:Inter,system-ui,sans-serif}
-.note{font-size:15px}
+body{background:var(--bg);color:var(--ink);font:18px/1.6 var(--serif);font-optical-sizing:auto;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:inherit}
+a:focus-visible{outline:2px solid var(--deep);outline-offset:6px}
+.wrap{max-width:1040px;margin-left:auto;margin-right:auto;padding-left:max(5vw,20px);padding-right:max(5vw,20px)}
+.caps{font:500 12.5px/1.3 var(--serif);letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
+
+header{text-align:center;padding-top:clamp(64px,11vw,136px)}
+header .caps{margin:0}
+h1{font:400 clamp(40px,5.8vw,70px)/1.04 var(--serif);letter-spacing:-.012em;margin:24px 0 0}
+h1 em{font-weight:300}
+.rule{width:48px;height:0;border:0;border-top:1px solid var(--mute);margin:34px auto}
+.lead{margin:0 auto;max-width:50ch;text-wrap:balance;font-size:clamp(18px,1.6vw,20px);line-height:1.6;color:var(--mute)}
+
+h2{display:flex;align-items:center;gap:20px;margin:clamp(72px,10vw,120px) 0 clamp(32px,4vw,48px)}
+h2::before,h2::after{content:"";flex:1;border-top:1px solid var(--rule)}
+.plates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(28px,4.5vw,60px);row-gap:clamp(48px,6vw,72px)}
+.plate{display:flex;flex-direction:column;color:inherit;text-decoration:none}
+.thumb{height:250px;background:var(--panel);border:1px solid var(--rule);display:flex;flex-direction:column;overflow:hidden;transition:border-color .2s}
+.plate:hover .thumb{border-color:var(--mute)}
+.pic{position:relative;flex:1}
+.pic svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{padding:0 16px 12px;font:italic 400 13.5px/1.35 var(--serif);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap code{font:500 12px var(--mono);font-style:normal;color:var(--ink)}
+.txt{position:absolute;inset:18px 20px 2px;font:400 14.5px/1.65 var(--serif);white-space:pre-wrap;overflow:hidden;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.body{padding-top:20px}
+.body .caps{margin:0 0 8px;font-size:12px;letter-spacing:.18em}
+.body h3{font:400 27px/1.2 var(--serif);margin:0;text-decoration:underline transparent;text-decoration-thickness:1px;text-underline-offset:6px;transition:text-decoration-color .2s}
+.plate:hover h3{text-decoration-color:currentColor}
+
+footer{margin-top:clamp(80px,11vw,136px);padding-bottom:64px;text-align:center}
+footer::before{content:"";display:block;width:48px;margin:0 auto 24px;border-top:1px solid var(--rule)}
+footer p{margin:0 auto;max-width:70ch;color:var(--mute);font-size:15px;font-style:italic;text-wrap:balance}
+footer .src{font-style:normal;font-size:11.5px}
+footer .src a{text-decoration:none;border-bottom:1px solid var(--rule);padding-bottom:2px}
+footer .src a:hover{color:var(--ink);border-color:var(--ink)}
+
+@media (max-width:760px){
+  .plates{grid-template-columns:1fr}
+  .thumb{height:210px}
+}
+@media (prefers-reduced-motion:reduce){.thumb,.body h3{transition:none}}
 </style>
 </head>
 <body>
-<header class="band" style="padding-bottom:20px">
-  <h1>How Poisson Evidence Diffusion generates, step by step</h1>
-  <p class="lead">Replays of single samples, one sampling step at a time: which token each position is voting for, what the model predicts, and when each position settles, for PED with a reset corrector, PED, and MDM (masked diffusion). One page per dataset.</p>
+<header class="wrap">
+  <p class="caps">Poisson Evidence Diffusion</p>
+  <h1>How PED generates,<br><em>step by step</em></h1>
+  <hr class="rule">
+  <p class="lead">Single samples replayed one sampling step at a time, for PED with a reset corrector, PED, and MDM (masked diffusion), on proteins, molecules and text.</p>
 </header>
-<main class="band cards" style="padding-top:8px">
-  <a class="card" href="protein/">
-    <h2>Protein</h2>
-    <p>UniRef50 sequences in a 256-token window. A residue grid, a space-time map of the whole run, ESMFold structures of the model's prediction as the sequence takes shape, and the votes for all 22 tokens at any position.</p>
-    <p class="meta">PED κ = 0.01 + reset σ = 0.04 · PED κ = 0.01 · MDM · T = 16, 64, 512</p>
+
+<main class="wrap">
+<h2 class="caps">Replays</h2>
+<div class="plates">
+  <a class="plate" href="protein/">
+    <div class="thumb" id="th-protein" role="img" aria-label="Final structure of the protein sample"></div>
+    <div class="body">
+      <p class="caps">I · UniRef50</p>
+      <h3>A protein</h3>
+    </div>
   </a>
-  <a class="card" href="qm9/">
-    <h2>QM9</h2>
-    <p>Small molecules written as SMILES strings of 32 tokens. A token grid and a space-time map of the run, the 2D structure the string spells at each step (or RDKit's reason it is not a molecule), validity and QED over the steps, and the votes at any position.</p>
-    <p class="meta">PED κ = 0.03 + reset σ = 0.04 · PED κ = 0.03 · MDM · T = 8 … 256</p>
+  <a class="plate" href="qm9/">
+    <div class="thumb" id="th-qm9" role="img" aria-label="Final molecule of the QM9 sample"></div>
+    <div class="body">
+      <p class="caps">II · QM9</p>
+      <h3>A small molecule</h3>
+    </div>
   </a>
-  <a class="card" href="owt/">
-    <h2>OWT</h2>
-    <p>OpenWebText documents of 1024 GPT-2 tokens. The text as it fills in, the model's prediction, the settle times, and the votes and posterior of any token over the steps.</p>
-    <p class="meta">PED κ = 1e-6 + reset σ = 0.04 · PED κ = 1e-6 · MDM · top-p 0.9 · T = 8 … 512 (MDM: 64, 512)</p>
+  <a class="plate" href="owt/">
+    <div class="thumb" id="th-owt" role="img" aria-label="Start of the OpenWebText sample, shaded by settle time"></div>
+    <div class="body">
+      <p class="caps">III · OpenWebText</p>
+      <h3>A passage of web text</h3>
+    </div>
   </a>
-  <a class="card" href="lm1b/">
-    <h2>LM1B</h2>
-    <p>One Billion Word text in 128 BERT tokens (lower case). The same replay as for OWT: the passage as it fills in, the model's prediction, the settle times, and the votes and posterior of any token over the steps.</p>
-    <p class="meta">PED κ = 1e-5 + reset σ = 0.04 · PED κ = 1e-5 · MDM · top-p 1.0 · T = 8 … 512</p>
+  <a class="plate" href="lm1b/">
+    <div class="thumb" id="th-lm1b" role="img" aria-label="Start of the LM1B sample, shaded by settle time"></div>
+    <div class="body">
+      <p class="caps">IV · One Billion Word</p>
+      <h3>A passage of news</h3>
+    </div>
   </a>
+</div>
 </main>
-<footer class="band" style="padding-top:0">
-  <p class="note">Each page says which samples it shows and how they were picked; none of them is one of the samples behind the evaluation numbers. Source of this site: <a href="https://github.com/zhiheng-research/ped-generation-trace">zhiheng-research/ped-generation-trace</a>.</p>
+
+<footer class="wrap">
+  <p class="caps src"><a href="https://github.com/zhiheng-research/ped-generation-trace">Source on GitHub</a></p>
 </footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let COVER=null;
+
+// ------------------------------------------------------------------ plate pictures
+const AF=[[90,'var(--af0)'],[70,'#65CBF3'],[50,'#FFDB13'],[-1,'#FF7D45']];
+const afc=v=>AF.find(([t])=>v>t)[1];
+function catmull(P,n){   // centripetal-ish Catmull-Rom through the C-alpha positions, n points per segment
+  const out=[],k=P.length;
+  for(let j=0;j+1<k;j++){
+    const p0=P[Math.max(0,j-1)],p1=P[j],p2=P[j+1],p3=P[Math.min(k-1,j+2)];
+    for(let t=0;t<n;t++){const u=t/n,u2=u*u,u3=u2*u;
+      out.push([0,1,2].map(d=>0.5*(2*p1[d]+(-p0[d]+p2[d])*u+(2*p0[d]-5*p1[d]+4*p2[d]-p3[d])*u2+(-p0[d]+3*p1[d]-3*p2[d]+p3[d])*u3)).concat([j+u]))}
+  }
+  out.push(P[k-1].concat([k-1]));return out;
+}
+function protein(P){
+  const el=$('th-protein');
+  if(!el.firstChild)el.innerHTML=`<div class="pic"></div><div class="cap">ESMFold structure, coloured by pLDDT · pTM ${P.ptm.toFixed(2)}</div>`;
+  const pic=el.firstChild,W=pic.clientWidth,H=pic.clientHeight;if(!W)return;
+  const pts=catmull(P.xyz,4);
+  const xs=pts.map(r=>r[0]),ys=pts.map(r=>r[1]),zs=pts.map(r=>r[2]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),z0=Math.min(...zs),z1=Math.max(...zs);
+  const pad=18,s=Math.min((W-2*pad)/(x1-x0),(H-2*pad)/(y1-y0)),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const X=x=>(W/2+(x-cx)*s).toFixed(1),Y=y=>(H/2-(y-cy)*s).toFixed(1),dz=z=>(z-z0)/(z1-z0||1);
+  const seg=[];for(let j=0;j+1<pts.length;j++)seg.push(j);
+  seg.sort((a,b)=>(pts[a][2]+pts[a+1][2])-(pts[b][2]+pts[b+1][2]));   // back to front
+  const w=Math.max(1.8,Math.min(3.2,s*0.85));let out='';
+  for(const j of seg){
+    const a=pts[j],b=pts[j+1],d=dz((a[2]+b[2])/2),r=Math.min(P.pl.length-1,Math.round(a[3])),c=afc(P.pl[r]);
+    const L=`x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}"`;
+    out+=`<line ${L} stroke-width="${(w+2.6).toFixed(1)}" style="stroke:var(--panel)"/><line ${L} stroke-width="${(w*(0.7+0.45*d)).toFixed(2)}" stroke-linecap="round" style="stroke:color-mix(in oklab,${c} ${Math.round(45+55*d)}%,var(--panel))"/>`;
+  }
+  pic.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg>`;
+}
+function atomLabel(a,deg){
+  const [,,lab,chg,nH]=a;
+  if((lab==='C'||lab==='c')&&!chg&&deg>0)return '';
+  let s=esc(lab);
+  if(nH>0)s+='H'+(nH>1?`<tspan baseline-shift="sub" font-size="70%">${nH}</tspan>`:'');
+  if(chg)s+=`<tspan baseline-shift="super" font-size="70%">${Math.abs(chg)>1?Math.abs(chg):''}${chg>0?'+':'−'}</tspan>`;
+  return s;
+}
+function molecule(Q){
+  const el=$('th-qm9');
+  if(!el.firstChild)el.innerHTML=`<div class="pic"></div><div class="cap"><code>${esc(Q.smiles)}</code> · QED ${Q.qed.toFixed(2)}</div>`;
+  const pic=el.firstChild,W=pic.clientWidth,H=pic.clientHeight;if(!W)return;
+  const ELC={N:'var(--eN)',O:'var(--eO)',F:'var(--eF)'},deg=Q.a.map(()=>0);Q.b.forEach(([i,j])=>{deg[i]++;deg[j]++});
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const a of Q.a){x0=Math.min(x0,a[0]);x1=Math.max(x1,a[0]);y0=Math.min(y0,a[1]);y1=Math.max(y1,a[1])}
+  const pad=0.8,s=Math.min(W/(x1-x0+2*pad),H/(y1-y0+2*pad),54),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const X=x=>W/2+(x-cx)*s,Y=y=>H/2-(y-cy)*s;
+  const labs=Q.a.map((a,i)=>atomLabel(a,deg[i])),fs=Math.max(13,Math.min(19,s*0.42)),trim=fs*0.62,g=Math.max(3,s*0.09);
+  let bonds='',atoms='';
+  Q.b.forEach(([i,j,o])=>{
+    let ax=X(Q.a[i][0]),ay=Y(Q.a[i][1]),bx=X(Q.a[j][0]),by=Y(Q.a[j][1]);
+    const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
+    if(labs[i]){ax+=ux*trim;ay+=uy*trim}if(labs[j]){bx-=ux*trim;by-=uy*trim}
+    const ln=(off,dash)=>`<line x1="${(ax+nx*off).toFixed(1)}" y1="${(ay+ny*off).toFixed(1)}" x2="${(bx+nx*off).toFixed(1)}" y2="${(by+ny*off).toFixed(1)}" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"${dash?' stroke-dasharray="3 3"':''}/>`;
+    if(o===2)bonds+=ln(-g/2)+ln(g/2);else if(o===3)bonds+=ln(0)+ln(-g)+ln(g);else if(o===1.5)bonds+=ln(-g/2)+ln(g/2,true);else bonds+=ln(0);
+  });
+  Q.a.forEach((a,i)=>{if(labs[i])atoms+=`<text x="${X(a[0]).toFixed(1)}" y="${Y(a[1]).toFixed(1)}" text-anchor="middle" dominant-baseline="central" style="font:500 ${fs.toFixed(1)}px Inter,'Helvetica Neue',Arial,sans-serif;fill:${ELC[a[5]]||'var(--ink)'}">${labs[i]}</text>`});
+  pic.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${bonds}${atoms}</svg>`;
+}
+function text(id,X){
+  const el=$('th-'+id);if(!el)return;
+  let h='';
+  X.tok.forEach((t,j)=>{
+    if(j===0)t=t.trimStart();
+    const st=X.settle[j],a=Math.round(100*(1-(st-1)/X.T));
+    const br=t.includes('↵');t=t.replace(/↵/g,'');
+    if(t)h+=`<span style="color:color-mix(in oklab,var(--ink) ${Math.round(22+0.78*a)}%,var(--panel))">${esc(t)}</span>`;
+    if(br&&!h.endsWith('\n'))h+='\n';
+  });
+  el.innerHTML=`<div class="pic"><div class="txt">${h}</div></div><div class="cap">Darker words settled earlier</div>`;
+}
+function pictures(){
+  if(!COVER)return;
+  protein(COVER.protein);molecule(COVER.qm9);text('owt',COVER.owt);text('lm1b',COVER.lm1b);
+}
+
+// ------------------------------------------------------------------ boot
+fetch('cover.json').then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{COVER=d;pictures()}).catch(()=>{});
+let rz=0;addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(pictures)});
+}
+</script>
 </body>
 </html>

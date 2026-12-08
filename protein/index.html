@@ -10,13 +10,13 @@
 /* VOICE work: a lab notebook figure, dense and exact; sibling of the OWT replay page
    IDEA a sequence viewer that fills in as evidence arrives: one cell per position, a space-time map of the
         whole run, and the fold the sequence becomes
-   COLOUR white / black; residue class in the first three chart slots (blue hydrophobic, orange charged,
+   COLOUR warm paper / ink; residue class in the first three chart slots (blue hydrophobic, orange charged,
           aqua polar or small); a deep-green ring for "new this step", inverted ink for "changed its token";
           AlphaFold bands for pLDDT; one blue ramp for posterior probability
    TYPE Newsreader for titles and text, Inter for controls and figures in tiles, monospace for residues
    LAYOUT laptop: sticky playback strip; sequence, space-time map and step charts left, structure and the
           selected position right; phone: one column */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--rule:light-dark(#dcdedd,#2c2f2e);--blank:light-dark(#e4e6e5,#262928);--mint:light-dark(#b8f5d0,#1f6b47);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f6f7f6,#151716);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s7:light-dark(#6a4ce2,#9887ef)}
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#121110);--ink:light-dark(#1c1b18,#ebe7de);--mute:light-dark(#6f6a61,#a39e94);--rule:light-dark(#d8d3c7,#38352f);--blank:light-dark(#e6e2d9,#282622);--mint:light-dark(#b8f5d0,#1f6b47);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f3f0e8,#1a1917);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s7:light-dark(#6a4ce2,#9887ef)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -121,7 +121,7 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
 </head>
 <body>
 <header class="band" style="padding-bottom:12px">
-  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/" aria-current="page">Protein</a><a href="../qm9/">QM9</a><a href="../owt/">OWT</a><a href="../lm1b/">LM1B</a></nav>
+  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/" aria-current="page">Protein</a><a href="../qm9/">Small molecule</a><a href="../owt/">Web text</a><a href="../lm1b/">News</a></nav>
   <h1>How one protein is generated, step by step</h1>
   <p class="find" id="find">Loading the sampling trace…</p>
   <p class="sub" id="meta"></p>
@@ -213,7 +213,7 @@ function colors(){
      cls:[rgb('var(--s1)'),rgb('var(--s2)'),rgb('var(--s3)')],ser:[rgb('var(--s1)'),rgb('var(--s2)'),rgb('var(--s3)'),rgb('var(--s4)')]};
   C.dark=(0.2126*C.bg[0]+0.7152*C.bg[1]+0.0722*C.bg[2])<100;
   // one blue ramp for posterior probability (palette steps 100..700); on dark the anchor flips
-  C.ramp=(C.dark?['#0c0d0d','#0e3d7e','#1b64be','#338ced','#84b9f3','#cce3fd']:['#ffffff','#cce3fd','#84b9f3','#338ced','#1b64be','#0e3d7e']).map(h=>[1,3,5].map(o=>parseInt(h.substr(o,2),16)));
+  C.ramp=(C.dark?['#121110','#0e3d7e','#1b64be','#338ced','#84b9f3','#cce3fd']:['#fbfaf6','#cce3fd','#84b9f3','#338ced','#1b64be','#0e3d7e']).map(h=>[1,3,5].map(o=>parseInt(h.substr(o,2),16)));
   C.ramp[0]=C.bg;
 }
 function rampAt(v){const r=C.ramp,x=Math.max(0,Math.min(1,v))*(r.length-1),i=Math.min(r.length-2,Math.floor(x));return mix(r[i],r[i+1],x-i)}
@@ -303,7 +303,7 @@ function render(){
   }else{
     for(let i=0;i<L;i++){const s=spans[i],st=settle[i],t=D.d.x[i];
       s.textContent=ch(t);s.style.opacity='';
-      if(st<=f){const c=settleRGB(st);s.style.background=hex(c);s.style.color=(0.2126*c[0]+0.7152*c[1]+0.0722*c[2])<140?'#ffffff':'#111214'}
+      if(st<=f){const c=settleRGB(st);s.style.background=hex(c);s.style.color=(0.2126*c[0]+0.7152*c[1]+0.0722*c[2])<140?'#ffffff':'#1c1b18'}
       else{s.style.background='';s.style.color=''}
       s.className='t'+(st>f?' b':'')+(st===K+1&&lead[K*L+i]>=0?' r':'')+(i===sel?' sel':'')}
   }

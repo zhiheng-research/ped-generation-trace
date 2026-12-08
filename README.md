@@ -13,7 +13,9 @@ voting for, what the model predicts, and when each position settles.
 | [`owt/`](owt/) | OpenWebText, 1024 GPT-2 tokens, top-p 0.9 | ready |
 | [`lm1b/`](lm1b/) | One Billion Word text, 128 BERT tokens, top-p 1.0 | ready |
 
-The root `index.html` links the pages; each page links back. Every page is plain HTML/JS with no
+The root `index.html` links the pages; each page links back. The preview on each of its cards (the final
+protein structure, the final molecule, the start of each text sample) is drawn from `cover.json`, which is
+computed from the pages' own trace files with the pages' own `build()`, so the cover and the pages agree. Every page is plain HTML/JS with no
 build step and loads its JSON traces with `fetch`, so serve the folder instead of opening files from disk:
 
 ```bash

@@ -10,13 +10,13 @@
 /* VOICE work: a lab notebook figure, dense and exact; sibling of the protein replay page
    IDEA a SMILES string that fills in as evidence arrives: one cell per token position, a space-time map of
         the whole run, and the molecule the string currently spells
-   COLOUR white / black; token kind in the first three chart slots (blue atom, orange bond or ring closure,
+   COLOUR warm paper / ink; token kind in the first three chart slots (blue atom, orange bond or ring closure,
           aqua branch); a deep-green ring for "new this step", inverted ink for "changed its token";
           heteroatom labels N blue, O red, F green; one blue ramp for posterior probability
    TYPE Newsreader for titles and text, Inter for controls and figures in tiles, monospace for tokens
    LAYOUT laptop: sticky playback strip; string, space-time map and step charts left, molecule and the
           selected position right; phone: one column */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--rule:light-dark(#dcdedd,#2c2f2e);--blank:light-dark(#e4e6e5,#262928);--mint:light-dark(#b8f5d0,#1f6b47);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f6f7f6,#151716);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s7:light-dark(#6a4ce2,#9887ef);--eN:light-dark(#257de0,#338ced);--eO:light-dark(#ec4647,#eb6263);--eF:light-dark(#008a17,#00a888)}
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#121110);--ink:light-dark(#1c1b18,#ebe7de);--mute:light-dark(#6f6a61,#a39e94);--rule:light-dark(#d8d3c7,#38352f);--blank:light-dark(#e6e2d9,#282622);--mint:light-dark(#b8f5d0,#1f6b47);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f3f0e8,#1a1917);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s7:light-dark(#6a4ce2,#9887ef);--eN:light-dark(#257de0,#338ced);--eO:light-dark(#ec4647,#eb6263);--eF:light-dark(#008a17,#00a888)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -133,7 +133,7 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
 </head>
 <body>
 <header class="band" style="padding-bottom:12px">
-  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/" aria-current="page">QM9</a><a href="../owt/">OWT</a><a href="../lm1b/">LM1B</a></nav>
+  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/" aria-current="page">Small molecule</a><a href="../owt/">Web text</a><a href="../lm1b/">News</a></nav>
   <h1>How one QM9 molecule is generated, step by step</h1>
   <p class="find" id="find">Loading the sampling trace…</p>
   <p class="sub" id="meta"></p>
@@ -234,7 +234,7 @@ function colors(){
   C={bg:rgb('var(--bg)'),ink:rgb('var(--ink)'),mute:rgb('var(--mute)'),blank:rgb('var(--blank)'),mint:rgb('var(--mint)'),deep:rgb('var(--deep)'),
      cls:[rgb('var(--s1)'),rgb('var(--s2)'),rgb('var(--s3)')]};
   C.dark=lum(C.bg)<100;
-  C.ramp=(C.dark?['#0c0d0d','#0e3d7e','#1b64be','#338ced','#84b9f3','#cce3fd']:['#ffffff','#cce3fd','#84b9f3','#338ced','#1b64be','#0e3d7e']).map(h=>[1,3,5].map(o=>parseInt(h.substr(o,2),16)));
+  C.ramp=(C.dark?['#121110','#0e3d7e','#1b64be','#338ced','#84b9f3','#cce3fd']:['#fbfaf6','#cce3fd','#84b9f3','#338ced','#1b64be','#0e3d7e']).map(h=>[1,3,5].map(o=>parseInt(h.substr(o,2),16)));
   C.ramp[0]=C.bg;
 }
 function rampAt(v){const r=C.ramp,x=Math.max(0,Math.min(1,v))*(r.length-1),i=Math.min(r.length-2,Math.floor(x));return mix(r[i],r[i+1],x-i)}
@@ -337,7 +337,7 @@ function render(){
   }else{
     for(let i=0;i<L;i++){const s=spans[i],st=settle[i],t=D.d.x[i];
       s.textContent=ch(t);s.style.opacity='';
-      if(st<=f){const c=settleRGB(st);s.style.background=hex(c);s.style.color=lum(c)<140?'#ffffff':'#111214'}
+      if(st<=f){const c=settleRGB(st);s.style.background=hex(c);s.style.color=lum(c)<140?'#ffffff':'#1c1b18'}
       else{s.style.background='';s.style.color=''}
       s.className='t'+(KIND[t]>=3?' k'+KIND[t]:'')+(ch(t).length>3&&t>=10?' lg':'')+(st>f?' b':'')+(st===K+1&&lead[K*L+i]>=0?' r':'')+(i===sel?' sel':'')}
   }
@@ -487,7 +487,7 @@ function drawMol(){
     if(p===sel)under+=`<circle cx="${x}" cy="${y}" r="${(fs*0.95).toFixed(1)}" fill="none" stroke="var(--deep)" stroke-width="2.5"/>`;
     if(bad.has(p))under+=`<circle cx="${x}" cy="${y}" r="${(fs*0.95).toFixed(1)}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
     if(sc){const c=rgb(sc);atoms+=`<circle cx="${x}" cy="${y}" r="${(lab?fs*0.75:fs*0.42).toFixed(1)}" fill="${sc}"/>`;
-      if(lab)atoms+=`<text class="al" x="${x}" y="${y}" text-anchor="middle" style="font-size:${fs.toFixed(1)}px;fill:${lum(c)<140?'#ffffff':'#111214'}">${lab}</text>`}
+      if(lab)atoms+=`<text class="al" x="${x}" y="${y}" text-anchor="middle" style="font-size:${fs.toFixed(1)}px;fill:${lum(c)<140?'#ffffff':'#1c1b18'}">${lab}</text>`}
     else if(lab)atoms+=`<text class="al" x="${x}" y="${y}" text-anchor="middle" style="font-size:${fs.toFixed(1)}px;fill:${ELC[a[5]]||'var(--ink)'}">${lab}</text>`;
     if(p>=0)hits+=`<circle class="hit" data-i="${p}" cx="${x}" cy="${y}" r="${Math.max(12,fs*0.8).toFixed(1)}" fill="transparent"><title>position ${p+1}: ${esc(VOC[row[p]])}</title></circle>`;
   });
