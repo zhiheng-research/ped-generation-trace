@@ -308,10 +308,7 @@ function build(d){
     e.pa.forEach((a,p)=>{if(a>=0)e.posA[a]=p});e.pb.forEach((b,p)=>{if(b>=0)e.posB[b].push(p)});
     for(const [i,j] of e.b){e.deg[i]++;e.deg[j]++}
   }
-  const validFrom=arr=>{let s=F;while(s-1>=0&&d.mols[arr[s-1]].st==='ok')s--;return s};
-  const firstValid=arr=>arr.findIndex(m=>d.mols[m].st==='ok');
-  return {d,K,L,F,kap,mq,x0,x0p,lead,nv,tie,ev,perPos,reveals,flips,voted,resets,totV,totBg,ent,settle,nDiff,nReset,finalChg,
-    vfL:validFrom(d.mlead),vfX:validFrom(d.mx0),fvL:firstValid(d.mlead),fvX:firstValid(d.mx0)};
+  return {d,K,L,F,kap,mq,x0,x0p,lead,nv,tie,ev,perPos,reveals,flips,voted,resets,totV,totBg,ent,settle,nDiff,nReset,finalChg};
 }
 const pm=(k,i,v)=>P2[D.mq[(k*D.L+i)*V+v]];
 
@@ -705,10 +702,8 @@ function texts(){
   const fm=d.mols[d.mx0[K+1]];
   const molTxt=fm.st==='ok'?`The final string ${fm.s} is a valid molecule (QED ${fm.qed==null?'n/a':fm.qed.toFixed(2)}, ${fm.novel?'not in QM9':'a QM9 molecule'}).`
     :`The final string ${fm.s||'(empty)'} is not a valid molecule: ${niceMsg(fm)}.`;
-  const from=(v,fv,who)=>v>=D.F?`${who} never ends as a valid molecule`:v===fv?`${who} is a valid molecule from step ${v===K+1?'“decode”':v} on`:`${who} is first valid at step ${fv===K+1?'“decode”':fv} and stays valid from step ${v===K+1?'“decode”':v} on`;
-  const when=fm.st==='ok'?` ${from(D.vfL,D.fvL,'The evidence leader')}; ${from(D.vfX,D.fvX,'x̂₀')}${D.kap===0?' (for MDM the same string)':''}.`:'';
   $('find').textContent=(D.nDiff===0?`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`:
-    `${D.nDiff} of the ${L} positions (${pc(D.nDiff)}) showed a token other than their final one at some point`+(D.nReset?`, and ${D.nReset} positions were cleared by reset at least once`:'')+`. ${late} of the ${allF} changes of leading token come in the last quarter of the steps, and final decoding changes ${D.finalChg} more.`)+` ${molTxt}${when}`;
+    `${D.nDiff} of the ${L} positions (${pc(D.nDiff)}) showed a token other than their final one at some point`+(D.nReset?`, and ${D.nReset} positions were cleared by reset at least once`:'')+`. ${late} of the ${allF} changes of leading token come in the last quarter of the steps, and final decoding changes ${D.finalChg} more.`)+` ${molTxt}`;
   const evalTxt=`In the evaluation of this setting (${ev_.n} samples, seed ${ev_.seed}), ${pct(ev_.valid)} of the samples are valid molecules and ${pct(ev_.novel)} of those are not in QM9.`;
   const nDraw=d.mlead.slice(0,K+1).filter(i=>d.mols[i].st==='ok'||d.mols[i].st==='chem').length;
   const pick=s.rule==='eye'?`Picked for a clear structure, not at random: of ${s.pool} samples drawn on CPU (seed ${m.seed}), ${s.n_valid} are valid molecules and ${s.n_valid_novel} of those are not in QM9; this one was picked by eye among those ${s.n_valid_novel}${s.why?` (${s.why})`:''}. ${evalTxt}`
