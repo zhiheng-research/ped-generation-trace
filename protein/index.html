@@ -44,7 +44,12 @@ button:focus-visible,input:focus-visible,.t:focus-visible{outline:3px solid var(
 .stepbox{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;min-width:16ch}
 .big{font:700 clamp(24px,2.4vw,32px)/1 Newsreader,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .slide{flex:1 1 260px}
-input[type=range]{width:100%;accent-color:var(--deep);height:28px;margin:0}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:transparent;cursor:pointer;--pct:0%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--deep) var(--pct),var(--rule) var(--pct))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--rule)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--deep)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);box-shadow:0 0 0 1.5px var(--ink)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);box-shadow:0 0 0 1.5px var(--ink)}
 .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;align-items:start}
 .col{display:flex;flex-direction:column;gap:22px}
 .box{border:1px solid var(--rule);border-radius:8px;padding:14px 16px}
@@ -306,7 +311,7 @@ function render(){
       else{s.style.background='';s.style.color=''}
       s.className='t'+(st>f?' b':'')+(st===K+1&&lead[K*L+i]>=0?' r':'')+(i===sel?' sel':'')}
   }
-  $('slider').value=f;
+  $('slider').value=f;$('slider').style.setProperty('--pct',(D.F>1?100*f/(D.F-1):0)+'%');
   $('stepbig').textContent=f<=K?`Step ${f} / ${K}`:'Final decoding';
   const lam=D.d.lam,tau=D.d.tau;
   $('stepsub').textContent=f===0?'Λ = 0: no position has a vote yet':f<=K?`after ${f} updates: Λ = ${lam[f].toFixed(3)}, τ = ${tau[f].toFixed(3)}`:`x is sampled from m(N_K) (top-p ${D.d.meta.top_p})`;
