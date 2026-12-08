@@ -119,10 +119,12 @@ sanitizes it.
 
 The same page and file format as `owt/`, with sampling at top-p 1.0 (no truncation of the posterior) and the
 PED model of the larger background rate κ = 1e-5: PED κ = 1e-5 + reset σ = 0.04, PED κ = 1e-5, and MDM, all at
-T ∈ {8, 16, 32, 64, 128, 256, 512}. The PED traces are picked for readability in the same way (pool sizes as
-for `owt/`; PED at T = 256 from 512 samples), and the MDM traces are single random samples drawn on GPU.
-At top-p 1.0 and small T even the most readable samples are rough, and some span several documents; the
-page says so for each.
+T ∈ {8, 16, 32, 64, 128, 256, 512}. The PED traces are picked for readability. At T = 512 (and for PED at
+T = 256, from 512 samples) this was done as for `owt/`. At T = 8 … 256 the pools were enlarged with a second
+seed (512 to 3072 samples per T), an LLM judge (Qwen2.5-7B-Instruct) scored every sample for coherence, the
+traces of the best-scored and the lowest-perplexity samples were kept, and those were read by hand; every PED
+trace is a single document. The MDM traces are single random samples drawn on GPU. At top-p 1.0 and small T
+even the most readable samples are rough; each page says how its sample was chosen.
 
 ## LM1B (`lm1b/`)
 
