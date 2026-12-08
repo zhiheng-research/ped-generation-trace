@@ -30,23 +30,29 @@ its samples were picked.
 - **Views**: the sequence as a residue grid coloured by residue class (hydrophobic / charged / polar or
   small; `*` = `<eos>`, `·` = `<pad>`) in three modes (evidence leader of N, model prediction x̂₀ faded by
   its probability, settle time); a space-time map of the whole run (positions across, steps down) in the
-  same modes; ESMFold structures of x̂₀ at up to 65 steps and of the final sample, superposed on the final
-  one (3Dmol.js), coloured by pLDDT, settle time or residue class, with pTM over the steps.
-- **One position in full** (click a cell, a column of the map or a residue): all 22 tokens, since the
-  vocabulary is small. The ballot shows the current step's votes, split into those the model drew and
-  the κ background votes, against the expected background κΛ, together with the posterior m. Also
-  shown: the vote counts over the steps, a 22 × T heat map of m, and the vote history.
+  same modes; and the ESMFold structure of the sequence the view shows, superposed on the final one
+  (3Dmol.js) and coloured by pLDDT, settle time or residue class. In the evidence-leader view that sequence
+  is the leading token of N where a position has votes and x̂₀ elsewhere, cut at the first `<eos>`/`<pad>`;
+  in the x̂₀ view it is x̂₀; in the settle-time view it is the final sample. Structures are folded at up to
+  65 steps (every step for T ≤ 64).
+- **One position in full** (click a cell, a column of the map or a residue): a bar chart of the current
+  votes for all 22 tokens (the κ background votes lighter), the vote counts over the steps, a 22 × T heat
+  map of the posterior m, and the vote history.
 - **Samplers**, in the page's order: PED κ = 0.01 + reset σ = 0.04, PED κ = 0.01 (τ-leaping), and MDM, the
   protein masked-diffusion run trained with the MDLM code (remdm repository, EMA weights). MDM goes through
   the same loop as a κ = 0 posterior: reveal_step on the τ grid of LogLinear(0, −log 1e-5), which is
   MDLM's ancestral sampler on its uniform t grid. τ grid,
-  T ∈ {16, 64, 512}, top-p 1.0, seed 0, final decode sampled from m(N_K).
-- **Which samples**: picked for a readable structure, not at random. For each setting, 64 samples were
-  drawn on GPU with every step recorded. The gate is one `<eos>` then only `<pad>`, 40–254 residues,
-  residue entropy ≥ 2.47 nats and longest homopolymer ≤ 7 (the last two are the 5th and 99th percentiles
-  of real UniRef50 sequences). The samples that pass the gate were folded with ESMFold and the one with
-  the highest pTM is shown. MDM at T = 16 has no well-formed sample, so the page shows the best-folding
-  residue prefix and says so.
+  T ∈ {8, 16, 32, 64, 128, 256, 512}, top-p 1.0, seed 0, final decode sampled from m(N_K).
+- **Which samples**: picked, not at random. For each setting, 64 samples were drawn on GPU with every step
+  recorded. The gate is one `<eos>` then only `<pad>`, 40–254 residues, residue entropy ≥ 2.47 nats and
+  longest homopolymer ≤ 7 (the last two are the 5th and 99th percentiles of real UniRef50 sequences); the
+  samples that pass were folded with ESMFold. For the two PED samplers the page shows a high-quality sample
+  that also shows PED correcting itself: no 10-residue stretch repeated three or more times, and among the
+  five with the highest pTM those with pTM ≥ 0.43 (the mean of real UniRef50 sequences), the one with the
+  most positions whose evidence leader showed another token at some step before settling on the final one
+  (`runs/protein_trace_gpu/pick.py` in the PED code). For MDM, which never revises a token, it shows the
+  highest pTM. MDM at T = 8 and 16 has no well-formed sample, so the page shows the best-folding residue
+  prefix.
 - **Files**: `<sampler>_T<T>.json`. `m` is base64 uint8 (T+1, 256, 22): the posterior at every step,
   sqrt-quantised, p = (q/255)². `x0` is base64 uint8 (T+1, 256): its exact argmax. `sig` and `bg` list,
   per step, flat (position, token, count) triples of the votes drawn from m and of the κ background
