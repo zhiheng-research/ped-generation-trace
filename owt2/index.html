@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OWT replay, top-p 1.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400..600&display=swap">
+<style>
+/* VOICE work: a lab notebook figure, dense and exact
+   IDEA a typesetter's galley: every token slot is reserved at its final width and fills in as evidence arrives
+   PICTURE the 1024-token page itself, recoloured per step; a strip chart of reveals and flips under it
+   COLOUR white / black, one mint field (#b8f5d0) for "new this step", inverted ink for "changed its token"
+   TYPE Newsreader for title and text, Inter for controls and figures in tiles
+   LAYOUT laptop: galley left (2/3), step panel right; phone: title, galley, controls, chart, detail */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#111214,#eceeed);--mute:light-dark(#6b6f73,#9aa09d);--rule:light-dark(#dcdedd,#2c2f2e);--blank:light-dark(#e4e6e5,#262928);--mint:light-dark(#b8f5d0,#1f6b47);--deep:light-dark(#0f5132,#b8f5d0);--panel:light-dark(#f6f7f6,#151716);--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,"PingFang SC","Noto Sans CJK SC",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font:700 clamp(28px,3.4vw,42px)/1.05 Newsreader,Inter,sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.find{margin:0;max-width:72ch;font-size:17px}
+.sub{color:var(--mute);font-size:14px;margin:6px 0 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--ink);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-right:1px solid var(--ink);background:var(--bg);color:var(--ink);font:500 14px Inter,sans-serif;padding:0 14px;min-height:40px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:disabled{color:var(--mute);cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px;align-items:start}
+.galley{border:1px solid var(--rule);border-radius:8px;padding:18px 20px;height:min(68vh,720px);overflow-y:auto;font-size:15px;line-height:1.9;white-space:pre-wrap;word-break:break-word;background:var(--bg)}
+.t{border-radius:3px;cursor:pointer;box-shadow:inset 1px 0 var(--bg);transition:background-color .15s}
+.t.b{background:var(--blank);color:transparent}
+.t.n{background:var(--mint)}
+.t.f{background:var(--ink);color:var(--bg)}
+.t.r{outline:1.5px dashed var(--ink);outline-offset:-1px}
+.t.tie{text-decoration:underline dashed;text-underline-offset:3px}
+.hist .tiel{color:var(--mute);font-size:12px;white-space:nowrap}
+.t.chg{text-decoration:underline 3px var(--deep);text-underline-offset:3px}
+.t.sel{outline:2px solid var(--deep);outline-offset:1px}
+.side{display:flex;flex-direction:column;gap:16px}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ctl button{min-width:44px;min-height:44px;border:1px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink);font:600 16px Inter,sans-serif;cursor:pointer}
+.ctl button.play{background:var(--ink);color:var(--bg);padding:0 16px}
+.ctl .seg button{border:0;border-right:1px solid var(--ink);border-radius:0;min-width:0;font:500 14px Inter,sans-serif;padding:0 12px}
+.ctl .seg button:last-child{border-right:0}
+.ctl .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+input[type=range]{width:100%;accent-color:var(--deep);height:28px}
+.big{font:700 clamp(30px,3vw,40px)/1 Newsreader,sans-serif;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0}
+.stats div{border-top:1px solid var(--rule);padding-top:6px}
+.stats dt{color:var(--mute);font-size:13px}
+.stats dd{margin:0;font:600 19px Newsreader,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;height:170px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px}
+.legend span.k{display:inline-block;min-width:26px;padding:0 4px;border-radius:3px;margin-right:4px;color:var(--ink)}
+.ramp{display:inline-block;width:90px;height:12px;border-radius:2px;vertical-align:middle;background:linear-gradient(90deg,var(--deep),var(--mint))}
+.detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px}
+.plg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin:10px 0 2px}
+.plg i,.ptip i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.plg i.dash,.ptip i.dash{background:repeating-linear-gradient(90deg,var(--mute) 0 4px,transparent 4px 7px)!important}
+.pt{font-size:13px;color:var(--mute);margin:10px 0 0}
+.pfig{position:relative;height:160px}
+.pfig.small{height:110px}
+.pfig svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.ptip{position:absolute;z-index:2;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;font-size:13px;line-height:1.45;box-shadow:0 2px 8px rgb(0 0 0/.12);max-width:280px}
+details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
+.detail h2{font:700 20px Newsreader,sans-serif;margin:0 0 6px}
+.detail p{margin:4px 0;font-size:14px}
+.hist{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.hist th,.hist td{text-align:left;padding:4px 6px;border-top:1px solid var(--rule);vertical-align:top}
+.hist td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.note{color:var(--mute);font-size:13px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.galley{height:56vh}}
+@media(max-width:600px){.galley{font-size:14px;padding:12px}.seg button{padding:0 10px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){.t{transition:none}}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;font-size:14px;margin:0 0 16px}
+.crumbs a{color:var(--mute);text-decoration:none}
+.crumbs a:hover{color:var(--ink);text-decoration:underline}
+.crumbs a.home{color:var(--ink);font-weight:600;margin-right:6px}
+.crumbs a[aria-current=page]{color:var(--ink);font-weight:600}
+a:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+/* type: Newsreader (OFL) for titles and text; Inter for controls, figures in tiles, tables, tooltips and chart ticks;
+   monospace for tokens. Newsreader sets smaller than Inter at the same size, so text sizes go up a step. */
+body{font-family:Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;font-size:17px;font-optical-sizing:auto}
+h1{font:500 clamp(30px,3.6vw,46px)/1.08 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;letter-spacing:-.01em}
+h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;letter-spacing:0}
+.find{font-size:19px}.sub{font-size:15px}.note{font-size:14px}.legend{font-size:14px}.pt{font-size:14px}.plg{font-size:14px}details summary{font-size:15px}.detail p{font-size:15px}
+.stats dt,.stats dd,.ptip,.hist,.crumbs,.seq .rl{font-family:Inter,system-ui,sans-serif}
+.stats dd{font-weight:600;font-size:18px}
+.big{font:500 clamp(30px,3vw,40px)/1 Newsreader,Georgia,"PingFang SC","Noto Sans CJK SC",serif;font-variant-numeric:lining-nums tabular-nums}
+.galley{font-size:16.5px}
+@media(max-width:600px){.galley{font-size:15px}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:8px">
+  <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/">QM9</a><a href="../owt/">OWT</a><a href="../owt2/" aria-current="page">OWT, top-p 1.0</a><a href="../lm1b/">LM1B</a></nav>
+  <h1>How one OWT sample is generated at top-p 1.0, step by step</h1>
+  <p class="find" id="find">Loading the sampling trace…</p>
+  <p class="sub" id="meta"></p>
+  <div class="bar">
+    <div class="seg" id="traces" role="group" aria-label="Sampler"></div>
+    <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="8" aria-pressed="false">T = 8</button><button data-t="16" aria-pressed="false">16</button><button data-t="32" aria-pressed="false">32</button><button data-t="64" aria-pressed="false">64</button><button data-t="128" aria-pressed="false">128</button><button data-t="256" aria-pressed="false">256</button><button data-t="512" aria-pressed="true">512</button></div>
+    <div class="seg" id="modes" role="group" aria-label="View">
+      <button id="m-ev" data-m="ev" aria-pressed="true">Evidence leader (most votes in N)</button>
+      <button id="m-x0" data-m="x0" aria-pressed="false">Model prediction x̂₀</button>
+      <button id="m-ord" data-m="ord" aria-pressed="false">Settle time</button>
+    </div>
+  </div>
+  <div class="legend" id="legend"></div>
+</header>
+<main class="band grid" style="padding-top:8px">
+  <section>
+    <div class="galley" id="galley" aria-live="off"></div>
+    <p class="note">Click any token to see its vote history and posterior. Keyboard: space to play or pause, ← → to step. GPT-2 splits some characters, such as curly quotes, into several byte tokens: the character is drawn on the last of them, and the panel writes such tokens as bytes, e.g. ‹E2 80›.</p>
+  </section>
+  <aside class="side">
+    <div>
+      <div class="big" id="stepbig">—</div>
+      <div class="note" id="stepsub"></div>
+    </div>
+    <div class="ctl">
+      <button id="first" aria-label="Back to the start">⏮</button>
+      <button id="prev" aria-label="Previous step">‹</button>
+      <button id="play" class="play">Play</button>
+      <button id="next" aria-label="Next step">›</button>
+      <button id="last" aria-label="Jump to final decoding">⏭</button>
+      <div class="seg" id="speed" role="group" aria-label="Playback speed"><button data-fps="2" aria-pressed="false">2 steps/s</button><button data-fps="8" aria-pressed="true">8</button><button data-fps="30" aria-pressed="false">30</button></div>
+    </div>
+    <input type="range" id="slider" min="0" max="1" value="0" aria-label="Step">
+    <dl class="stats" id="stats"></dl>
+    <div>
+      <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Reveals and leader changes per step"></svg></div>
+      <p class="note">Top: share of positions with at least one vote. Bottom: positions revealed (mint) and positions whose leading token changed (black) at each step; for large T one bar sums neighbouring steps (the number at top left is the axis maximum). Click to jump to a step.</p>
+    </div>
+    <div class="detail" id="detail"></div>
+  </aside>
+</main>
+<script>
+{
+const TRACES=[
+  {k:'ped_k1e-5_reset0.04',label:'PED κ = 1e-5 + reset σ = 0.04',T:[8,16,32,64,128,256,512]},
+  {k:'ped_k1e-5',label:'PED κ = 1e-5',T:[8,16,32,64,128,256,512]},
+  {k:'mdlm',label:'MDM',T:[8,16,32,64,128,256,512]}];
+const nDocs=D=>{const x=D.d.x;let n=1;for(let i=1;i<x.length-1;i++)if(x[i]===50256)n++;return n};   // documents in the sample (EOS between them)
+const TX={
+  play:'Play',pause:'Pause',
+  none_h:'No position selected',none_p:'Click a token on the left.',sep:', ',
+  meta:(D,m,L)=>`${D.label} (${m.ckpt}), κ=${m.kappa>0&&m.kappa<1e-3?m.kappa.toExponential().replace(/\.?0*e/,'e').replace('e-','e-'):m.kappa}, τ grid T=${m.steps}, top-p ${Number(m.top_p).toFixed(1)}${m.corrector?`, corrector ${m.corrector}`:''}, L=${L}, Λ_max=${m.lam_max.toFixed(2)}. `+(m.selection
+    ?`Picked for readability, not at random: from ${m.selection.pool} samples drawn on GPU, the lowest-perplexity ones (GPT-2 Large, among those with unigram entropy ≥ ${m.selection.ent_min.toFixed(1)})${m.selection.judge_model?` and the ones an LLM judge (${m.selection.judge_model.split('/').pop()}) rated most coherent`:''} were read and this one was chosen ${nDocs(D)===1?'as a single coherent document':`as the most readable, though it spans ${nDocs(D)} documents`}. Its perplexity is ${m.selection.ppl.toFixed(1)}`+(m.selection.rank_by_ppl?` (${ord(m.selection.rank_by_ppl)} lowest`+(m.selection.pool_ppl_median?`; median of the ${m.selection.pool}: ${m.selection.pool_ppl_median.toFixed(1)}`:'')+')':'')+`, entropy ${m.selection.entropy.toFixed(2)}. Not one of the evaluation samples.`
+    :`A single random sample (seed ${m.seed}, drawn on ${m.device}), not one of the evaluation samples.`),
+  find_none:L=>`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`,
+  find:(L,n,pct,nr,all,late,fc)=>`${n} of the ${L} positions (${pct}) showed a token other than their final one at some point`+(nr?(nr===L?', and every position was cleared by reset at least once':`, and ${nr} positions were cleared by reset at least once`):'')+`. ${late} of the ${all} changes of leading token come in the last quarter of the steps, and final decoding changes ${fc} more.`,
+  step:(f,K)=>`Step ${f} / ${K}`,decode:'Final decoding',sub0:'Λ = 0: no position has a vote yet',
+  sub:(f,l,t)=>`After ${f} updates: Λ = ${l}, τ = ${t}`,subDec:p=>`x is sampled from m(N_K) (top-p ${p})`,
+  stats:['Positions with votes','Revealed this step','Leader changes this step','Leader changes so far','Mean posterior entropy','Mean votes per position'],
+  perBar:b=>`${b} steps per bar`,decTick:'decode',
+  legend:{ev:`<span><span class="k t b">&nbsp;&nbsp;</span>no votes yet</span><span><span class="k t n">new</span>first vote this step</span><span><span class="k t f">flip</span>leading token changed this step</span><span><span class="k t r">reset</span>cleared by reset this step</span><span><span class="k t tie">tie</span>tied vote counts</span>`,
+    x0:`<span>each position shows the argmax of the posterior m, shaded by its probability</span><span><span class="k t chg">chg</span>differs from the previous step's prediction</span>`,
+    ord:`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span><span><span class="k t r">dec</span>decided only at final decoding</span>`},
+  d_title:(i,t)=>`Position ${i}: final ${t}`,
+  d_frag:c=>c?` (a byte piece of a split character; the text shows “${c}” here)`:' (a byte piece of a split character, shown on a later token)',d_settle:s=>`Unchanged from step ${s} on`,d_noVoteEnd:'No votes until the last step; appears only at final decoding',d_decOnly:'Decided only at final decoding (differs from the leader of N_K)',d_decTie:(s,n,inn)=>`Decided only at final decoding: the votes ended tied (${s}, ${n} ${n===1?'vote':'votes'} each), and the final token ${inn?'was drawn from m(N_K)':'drawn from m(N_K) is not among them'}`,d_tieEnd:(s,n)=>` (votes tied at the end: ${s}, ${n} ${n===1?'vote':'votes'} each)`,
+  d_sum:(K,tot,fin,k3,top)=>`. At step ${K}: ${tot} ${tot===1?'vote':'votes'} in total, ${fin} for the final token. Posterior top ${k3} before final decoding: ${top}`,
+  d_c1:'Vote counts over the steps (drop to 0 when reset)',d_c2:k3=>`Probability of the same tokens under the posterior m (only the top ${k3} were recorded; gaps mean outside the top ${k3})`,
+  a_ps1:'Vote counts of each token at this position',a_ps2:'Posterior probability of each token at this position',
+  d_hist:n=>`Vote history (${n} ${n===1?'step':'steps'} with votes)`,d_th:k3=>['Step','Λ','Votes this step','Leader (most votes)',`m the votes were drawn from (top ${k3})`],d_none:'This position received no votes on the grid',d_tie:n=>`tie, ${n} ${n===1?'vote':'votes'} each`,d_noLead:'none',d_more:n=>`${n} more`,d_tieNote:'“=” marks tied vote counts. The text view keeps the earlier leader until one token pulls ahead; the final token is drawn from m(N_K), which can break a tie either way.',
+  other:n=>`${n} others`,tip_step:(f,l)=>`<b>Step ${f}</b>, Λ = ${l}`,tip_v:(name,n)=>`${name}: ${n} ${n===1?'vote':'votes'}`,tip_m:(p,k3)=>`, m ${p==null?`not in top ${k3}`:p}`,
+  loadT:(lab,n,tot)=>`Loading the ${lab} trace: ${n}${tot} MB`,failed:lab=>`Could not load the ${lab} trace.`,labT:(lab,T)=>`${lab}, T=${T}`};
+const tr=()=>TX;
+const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
+const fileOf=(j,T)=>`${TRACES[j].k}_T${T}_topp1.0_s0.json`;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const vis=s=>s.replace(/\n/g,'↵');
+const cache={};
+let HEX={};   // GPT-2 tokens that are not valid UTF-8 on their own: id -> hex bytes
+const HEXP=fetch('gpt2_byte_tokens.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
+const hexBytes=h=>{const b=new Uint8Array(h.length/2);for(let i=0;i<b.length;i++)b[i]=parseInt(h.substr(2*i,2),16);return b};
+function fragLabel(h){let s='',g=[];const fl=()=>{if(g.length){s+='‹'+g.join(' ')+'›';g=[]}};
+  for(const c of hexBytes(h)){if(c>=0x20&&c<0x7f){fl();s+=String.fromCharCode(c)}else g.push(c.toString(16).toUpperCase().padStart(2,'0'))}fl();return s}
+function joint(ids){   // display text per position; runs of byte-fragment tokens are decoded together,
+  const out=new Array(ids.length);let dec=null;   // each character on the token that completes it
+  for(let i=0;i<ids.length;i++){
+    const t=ids[i],h=t>=0?HEX[t]:undefined;
+    if(h===undefined){if(dec){out[i-1]+=dec.decode();dec=null}out[i]=t>=0?D.d.vocab[t]:null;continue}
+    if(!dec)dec=new TextDecoder('utf-8');
+    out[i]=dec.decode(hexBytes(h),{stream:true});
+  }
+  if(dec)out[ids.length-1]+=dec.decode();
+  return out;
+}
+let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=0,curT=512,fps=8,ticket=0;
+
+function build(d){
+  const K=d.meta.steps,L=d.meta.seq_len,F=K+2,k3=d.meta.topk;
+  const lead=new Int32Array(F*L).fill(-1),nv=new Uint16Array(F*L),tie=new Uint8Array(F*L),ev=new Uint8Array(F*L);
+  const counts=Array.from({length:L},()=>new Map()),perPos=Array.from({length:L},()=>[]);
+  const reveals=new Array(F).fill(0),flips=new Array(F).fill(0),voted=new Array(F).fill(0),ent=new Array(F).fill(0);
+  const firstTok=new Int32Array(L).fill(-1);
+  for(let k=0;k<K;k++){
+    const s=d.steps[k],touched=new Set(),neg=new Set();
+    for(let j=0;j<s.dpos.length;j++){
+      const i=s.dpos[j],t=s.dtok[j],c=s.dcnt[j],m=counts[i],v=(m.get(t)||0)+c;
+      if(v<=0)m.delete(t);else m.set(t,v);
+      touched.add(i);if(c<0)neg.add(i);perPos[i].push([k,t,c]);
+    }
+    const f=k+1;
+    for(let i=0;i<L;i++){
+      const p=(f-1)*L+i,q=f*L+i,prev=lead[p];
+      if(!touched.has(i)){lead[q]=prev;nv[q]=nv[p];tie[q]=tie[p];}
+      else{
+        let best=-1,bc=0,tot=0,nb=0;
+        for(const [t,c] of counts[i]){tot+=c;if(c>bc){bc=c;best=t;nb=1}else if(c===bc)nb++}
+        if(nb>1&&prev>=0&&counts[i].get(prev)===bc)best=prev;
+        lead[q]=best;nv[q]=tot;tie[q]=nb>1?1:0;
+        if(neg.has(i))ev[q]=4;else if(best>=0&&prev<0)ev[q]=1;else if(best>=0&&best!==prev)ev[q]=3;
+        if(best>=0&&prev<0){reveals[f]++;if(firstTok[i]<0)firstTok[i]=best}
+        if(best>=0&&prev>=0&&best!==prev)flips[f]++
+      }
+      if(lead[q]>=0)voted[f]++;
+    }
+  }
+  const f=K+1;let finalChg=0;
+  for(let i=0;i<L;i++){
+    const prev=lead[K*L+i],q=f*L+i;lead[q]=d.x[i];nv[q]=nv[K*L+i];
+    if(prev<0){ev[q]=1;reveals[f]++}else if(prev!==d.x[i]){ev[q]=3;flips[f]++;finalChg++}
+    voted[f]++;
+  }
+  const settle=new Int32Array(L);
+  for(let i=0;i<L;i++){let s=K+1;while(s-1>=1&&lead[(s-1)*L+i]===d.x[i])s--;settle[i]=s}
+  const post=k=>k<K?d.steps[k]:d.final;
+  for(let k=0;k<F;k++){const e=post(Math.min(k,K)).ent;ent[k]=e.reduce((a,b)=>a+b,0)/e.length}
+  let nDiff=0,nFirstWrong=0,nReset=0;
+  for(let i=0;i<L;i++){
+    let diff=false,rs=false;for(let f=1;f<=K;f++){const t=lead[f*L+i];if(t>=0&&t!==d.x[i])diff=true;if(ev[f*L+i]===4)rs=true}
+    nDiff+=diff||lead[K*L+i]!==d.x[i]&&lead[K*L+i]>=0?1:0;nReset+=rs?1:0;if(firstTok[i]>=0&&firstTok[i]!==d.x[i])nFirstWrong++}
+  return {d,K,L,F,k3,lead,nv,tie,ev,perPos,reveals,flips,voted,ent,settle,post,nDiff,nFirstWrong,nReset,finalChg};
+}
+
+function setup(){
+  const g=$('galley'),{d,L}=D;
+  g.innerHTML=d.x.map((t,i)=>`<span class="t" data-i="${i}"></span>${d.vocab[t].includes('\n')?'<br>':''}`).join('');
+  spans=[...g.querySelectorAll('.t')];
+  $('slider').max=D.F-1;D.fdisp=joint(d.x);
+  frame=D.F-1;sel=-1;pdraw=pcur=null;texts();noDetail();   // open on the final sample, as the protein page; Play starts from step 0
+  render();drawChart();
+}
+function texts(){
+  const {d,L}=D,m=d.meta,pct=x=>(100*x/L).toFixed(1)+'%';
+  $('meta').textContent=tr().meta(D,m,L);
+  const late=D.flips.slice(Math.floor(0.75*D.K)+1,D.K+1).reduce((a,b)=>a+b,0),allF=D.flips.slice(1,D.K+1).reduce((a,b)=>a+b,0);
+  $('find').textContent=D.nDiff===0?tr().find_none(L):tr().find(L,D.nDiff,pct(D.nDiff),D.nReset,allF,late,D.finalChg);
+}
+function noDetail(){$('detail').innerHTML=`<h2>${esc(tr().none_h)}</h2><p class="note">${esc(tr().none_p)}</p>`}
+
+function tokStr(t){return t<0?'':HEX[t]!==undefined?fragLabel(HEX[t]):D.d.vocab[t]}
+function render(){
+  const {d,K,L,lead,tie,ev,settle,post}=D,f=frame,base=f*L,x=d.x;
+  if(mode==='ev'){
+    const disp=joint(lead.subarray(base,base+L));
+    for(let i=0;i<L;i++){
+      const s=spans[i],t=lead[base+i],e=ev[base+i];
+      s.textContent=vis(t>=0?disp[i]:D.fdisp[i]);s.style.opacity='';s.style.background='';s.style.color='';
+      s.className='t'+(t<0?' b':'')+(e===1?' n':'')+(e===3?' f':'')+(e===4?' r':'')+(tie[base+i]&&t>=0?' tie':'')+(i===sel?' sel':'');
+    }
+  }else if(mode==='x0'){
+    const k=Math.min(f,K),P=post(k),Pp=f>0?post(Math.min(f-1,K)):null,k3=D.k3;
+    const ids=new Int32Array(L);for(let i=0;i<L;i++)ids[i]=P.top_tok[i*k3];
+    const disp=joint(ids);
+    for(let i=0;i<L;i++){
+      const s=spans[i],t=ids[i],p=P.top_p[i*k3];
+      s.textContent=vis(disp[i]);s.style.opacity=(0.18+0.82*p).toFixed(2);s.style.background='';s.style.color='';
+      const chg=Pp&&f<=K&&Pp.top_tok[i*k3]!==t;
+      s.className='t'+(chg?' chg':'')+(i===sel?' sel':'');
+    }
+  }else{
+    for(let i=0;i<L;i++){
+      const s=spans[i],st=settle[i],a=Math.round(100*(1-(st-1)/K));
+      s.textContent=vis(D.fdisp[i]);s.style.opacity='';
+      if(st<=f){s.style.background=`color-mix(in oklab,var(--deep) ${a}%,var(--mint))`;s.style.color=a>55?'var(--bg)':'var(--ink)'}
+      else{s.style.background='';s.style.color=''}
+      s.className='t'+(st>f?' b':'')+(st===K+1&&lead[K*L+i]>=0?' r':'')+(i===sel?' sel':'');
+    }
+  }
+  const lam=d.lam,tau=d.tau;
+  $('slider').value=f;
+  $('stepbig').textContent=f<=K?tr().step(f,K):tr().decode;
+  $('stepsub').textContent=f===0?tr().sub0:f<=K?tr().sub(f,lam[f].toFixed(3),tau[f].toFixed(3)):tr().subDec(d.meta.top_p);
+  const L1=v=>(100*v/L).toFixed(1)+'%';
+  const sl=tr().stats,st=[[sl[0],L1(D.voted[f])],[sl[1],D.reveals[f]],[sl[2],D.flips[f]],[sl[3],D.flips.slice(0,f+1).reduce((a,b)=>a+b,0)],[sl[4],D.ent[f].toFixed(3)+' nat'],[sl[5],(D.nv.slice(base,base+L).reduce((a,b)=>a+b,0)/L).toFixed(2)]];
+  $('stats').innerHTML=st.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
+  drawCursor();
+  if(sel>=0&&pcur)pcur();
+}
+
+let chartX=null;
+function drawChart(){
+  const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!D)return;
+  const {F,L,voted,reveals,flips}=D,ml=34,mr=8,top=8,h1=Math.round(H*0.38),gap=22,h2=H-top-h1-gap-18;
+  const x=k=>ml+(W-ml-mr)*k/(F-1);chartX=x;
+  const nb=Math.max(1,Math.min(F-1,Math.floor((W-ml-mr)/4))),bs=Math.ceil((F-1)/nb),bins=[];
+  for(let a=1;a<F;a+=bs){const b=Math.min(F-1,a+bs-1);let r=0,fl=0;for(let k=a;k<=b;k++){r+=reveals[k];fl+=flips[k]}bins.push([a,b,r,fl])}
+  const mx=Math.max(1,...bins.map(q=>Math.max(q[2],q[3]))),bw=Math.max(1,(W-ml-mr)*bs/(F-1)*0.42);
+  const pts=voted.map((v,k)=>`${x(k).toFixed(1)},${(top+h1*(1-v/L)).toFixed(1)}`).join(' ');
+  const y2=top+h1+gap,yb=v=>y2+h2*(1-v/mx);
+  let out=`<polygon points="${ml},${top+h1} ${pts} ${x(F-1)},${top+h1}" fill="var(--mint)"/><polyline points="${pts}" fill="none" stroke="var(--deep)" stroke-width="1.5"/>`;
+  out+=`<line x1="${ml}" x2="${W-mr}" y1="${top+h1}" y2="${top+h1}" stroke="var(--rule)"/><text x="${ml-6}" y="${top+10}" text-anchor="end">1</text><text x="${ml-6}" y="${top+h1}" text-anchor="end">0</text>`;
+  for(const [a,b,r,fl] of bins){
+    const c=(x(a)+x(b))/2;
+    out+=`<rect x="${(c-bw).toFixed(1)}" y="${yb(r).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2+h2-yb(r)).toFixed(1)}" fill="var(--mint)" stroke="var(--deep)" stroke-width=".5"/>`;
+    out+=`<rect x="${c.toFixed(1)}" y="${yb(fl).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2+h2-yb(fl)).toFixed(1)}" fill="var(--ink)"/>`;
+  }
+  out+=`<line x1="${ml}" x2="${W-mr}" y1="${y2+h2}" y2="${y2+h2}" stroke="var(--rule)"/><text x="${ml-6}" y="${y2+10}" text-anchor="end">${mx}</text>`+(bs>1?`<text x="${ml+4}" y="${y2+10}">${esc(tr().perBar(bs))}</text>`:'');
+  const ticks=W<520?[0,F-1]:[0,Math.round((F-1)/4),Math.round((F-1)/2),Math.round(3*(F-1)/4),F-1];
+  out+=ticks.map(k=>`<text x="${x(k)}" y="${H-2}" text-anchor="middle">${k===F-1?esc(tr().decTick):k}</text>`).join('');
+  out+=`<line id="cur" y1="${top}" y2="${y2+h2}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+  s.innerHTML=out;drawCursor();
+}
+function drawCursor(){const c=document.getElementById('cur');if(c&&chartX){c.setAttribute('x1',chartX(frame));c.setAttribute('x2',chartX(frame))}}
+
+let pdraw=null,pcur=null;
+function detail(i){
+  const {d,K,L,k3,lead,perPos,settle,post}=D,lam=d.lam,v=t=>`<code>${esc(vis(tokStr(t)))}</code>`;
+  const top=k=>{const P=post(k);let s=[];for(let j=0;j<k3;j++)if(j===0||P.top_p[i*k3+j]>=0.005)s.push(`${v(P.top_tok[i*k3+j])} ${P.top_p[i*k3+j].toFixed(2)}`);return s.join(tr().sep)};
+  const ev=perPos[i],order=[],cur=new Map(),ser=new Map();
+  for(const [,t] of ev)if(!order.includes(t))order.push(t);
+  for(const t of order)ser.set(t,new Int16Array(K+1));
+  for(let f=1,e=0;f<=K;f++){while(e<ev.length&&ev[e][0]===f-1){const [,t,c]=ev[e];cur.set(t,(cur.get(t)||0)+c);e++}for(const t of order)ser.get(t)[f]=cur.get(t)||0}
+  const fin=d.x[i],shown=[fin,...order.filter(t=>t!==fin)].slice(0,4),rest=order.filter(t=>!shown.includes(t));
+  const cols=['var(--s1)','var(--s2)','var(--s3)','var(--s4)'];
+  const lines=shown.map((t,j)=>({t,name:vis(tokStr(t)),col:cols[j],cnt:ser.get(t)||new Int16Array(K+1)}));
+  if(rest.length){const o=new Int16Array(K+1);for(const t of rest){const a=ser.get(t);for(let f=0;f<=K;f++)o[f]+=a[f]}lines.push({t:-1,name:tr().other(rest.length),col:'var(--mute)',cnt:o,other:true})}
+  for(const l of lines){l.p=new Array(K+1).fill(null);if(l.other)continue;for(let f=0;f<=K;f++){const P=post(f);for(let j=0;j<k3;j++)if(P.top_tok[i*k3+j]===l.t){l.p[f]=P.top_p[i*k3+j];break}}}
+  const rows=ev.reduce((acc,[k,t,c])=>{(acc[k]=acc[k]||[]).push(`${c>0?'+':''}${c}×${v(t)}`);return acc},{});
+  const ks=Object.keys(rows).map(Number).sort((a,b)=>a-b);
+  const tieAt={},cm=new Map();let tieEnd=null;
+  for(let e=0;e<ev.length;){const k=ev[e][0];
+    while(e<ev.length&&ev[e][0]===k){const [,t,c]=ev[e],n=(cm.get(t)||0)+c;if(n<=0)cm.delete(t);else cm.set(t,n);e++}
+    let bc=0;for(const c of cm.values())if(c>bc)bc=c;
+    const ts=[...cm].filter(([,c])=>c===bc).map(([t])=>t);tieEnd=bc>0&&ts.length>1?{bc,ts}:null;if(tieEnd)tieAt[k]=tieEnd}
+  const tied=(ld,tt)=>{const o=[ld,...tt.ts.filter(t=>t!==ld)];return o.slice(0,4).map(v).join(' = ')+(o.length>4?` = ${esc(tr().d_more(o.length-4))}`:'')};
+  const leadCell=k=>{const ld=lead[(k+1)*L+i],tt=tieAt[k];if(ld<0)return `<span class="note">${esc(tr().d_noLead)}</span>`;
+    return tt?`${tied(ld,tt)} <span class="tiel">${esc(tr().d_tie(tt.bc))}</span>`:v(ld)};
+  const body=ks.map(k=>`<tr><td class="num">${k+1}</td><td class="num">${lam[k].toFixed(2)}→${lam[k+1].toFixed(2)}</td><td>${rows[k].join(' ')}</td><td>${leadCell(k)}</td><td>${top(k)}</td></tr>`).join('');
+  const st=settle[i],ldK=lead[K*L+i],endS=tieEnd&&ldK>=0?tied(ldK,tieEnd):'';
+  const stTxt=st<=K?esc(tr().d_settle(st))+(endS?tr().d_tieEnd(endS,tieEnd.bc):''):ldK<0?esc(tr().d_noVoteEnd)
+    :endS?tr().d_decTie(endS,tieEnd.bc,tieEnd.ts.includes(fin)):esc(tr().d_decOnly);
+  const tot=lines.reduce((a,l)=>a+l.cnt[K],0),finN=lines[0].cnt[K];
+  const sw=l=>`<i style="background:${l.col}"${l.other?' class="dash"':''}></i>`;
+  const th=tr().d_th(k3);
+  $('detail').innerHTML=`<h2>${tr().d_title(i,v(fin))}</h2>${HEX[fin]!==undefined?`<p class="note">${esc(tr().d_frag(D.fdisp[i]))}</p>`:''}<p>${stTxt}${tr().d_sum(K,tot,finN,k3,top(K))}</p>
+  <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):v(l.t)}</span>`).join('')}</div>
+  <p class="pt">${esc(tr().d_c1)}</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="${esc(tr().a_ps1)}"></svg></div>
+  <p class="pt">${esc(tr().d_c2(k3))}</p><div class="pfig small" id="pf2"><svg id="ps2" role="img" aria-label="${esc(tr().a_ps2)}"></svg></div>
+  <div class="ptip" id="ptip" hidden></div>
+  <details><summary>${esc(tr().d_hist(ks.length))}</summary><div class="scroll"><table class="hist"><thead><tr>${th.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="5">${esc(tr().d_none)}</td></tr>`}</tbody></table></div>${Object.keys(tieAt).length?`<p class="note">${esc(tr().d_tieNote)}</p>`:''}</details>`;
+  let X=null;
+  pdraw=()=>{
+    const s1=$('ps1'),s2=$('ps2');if(!s1||!s2)return;
+    const W=s1.clientWidth,H1=s1.clientHeight,H2=s2.clientHeight;if(!W)return;
+    const ml=30,mr=W<360?8:92,mt=8,mb=20;X=f=>ml+(W-ml-mr)*f/(K+1);
+    const ymax=Math.max(1,...lines.map(l=>Math.max(...l.cnt))),Y1=c=>mt+(H1-mt-mb)*(1-c/ymax),Y2=p=>mt+(H2-mt-mb)*(1-p);
+    const grid=(Y,vals,H,fmt)=>vals.map(q=>`<line x1="${ml}" x2="${X(K+1)}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--rule)"/><text x="${ml-6}" y="${Y(q)+4}" text-anchor="end">${fmt(q)}</text>`).join('');
+    const xt=[0,Math.round(K/2),K].map(f=>`<text x="${X(f+0.5)}" y="${H2-4}" text-anchor="middle">${f}</text>`).join('');
+    const yv=ymax>=4?[0,Math.round(ymax/2),ymax]:[0,ymax];
+    let o1=grid(Y1,yv,H1,q=>q),o2=grid(Y2,[0,0.5,1],H2,q=>q);
+    for(const l of [...lines].reverse()){
+      const a=l.cnt;let p=`M${X(0)},${Y1(a[0])}`;for(let f=1;f<=K;f++)p+=`H${X(f)}V${Y1(a[f])}`;p+=`H${X(K+1)}`;
+      o1+=`<path d="${p}" fill="none" stroke="${l.col}" stroke-width="2"${l.other?' stroke-dasharray="4 3"':''} stroke-linejoin="round"/>`;
+      let q='';for(let f=0;f<=K;f++){const pv=l.p[f];if(pv==null)continue;q+=(f>0&&l.p[f-1]!=null)?`V${Y2(pv)}H${X(f+1)}`:`M${X(f)},${Y2(pv)}H${X(f+1)}`}
+      if(q)o2+=`<path d="${q}" fill="none" stroke="${l.col}" stroke-width="2" stroke-linejoin="round"/>`;
+    }
+    if(mr>40){
+      const lab=lines.map(l=>({l,y:Y1(l.cnt[K])})).sort((a,b)=>a.y-b.y);
+      for(let j=1;j<lab.length;j++)lab[j].y=Math.max(lab[j].y,lab[j-1].y+15);
+      if(lab.length){lab[lab.length-1].y=Math.min(lab[lab.length-1].y,H1-mb);for(let j=lab.length-2;j>=0;j--)lab[j].y=Math.min(lab[j].y,lab[j+1].y-15);lab[0].y=Math.max(lab[0].y,mt+4);for(let j=1;j<lab.length;j++)lab[j].y=Math.max(lab[j].y,lab[j-1].y+15)}
+      o1+=lab.map(({l,y})=>{const nm=l.name.length>9?l.name.slice(0,8)+'…':l.name;return `<rect x="${X(K+1)+4}" y="${y-1.5}" width="10" height="3" rx="1.5" fill="${l.col}"/><text x="${X(K+1)+18}" y="${y+4}" style="fill:var(--ink)">${esc(nm)} ${l.cnt[K]}</text>`}).join('');
+    }
+    o1+=`<line class="pc" y1="${mt}" y2="${H1-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line class="ph" y1="${mt}" y2="${H1-mb}" stroke="var(--mute)" visibility="hidden"/>`;
+    o2+=xt+`<line class="pc" y1="${mt}" y2="${H2-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line class="ph" y1="${mt}" y2="${H2-mb}" stroke="var(--mute)" visibility="hidden"/>`;
+    s1.innerHTML=o1;s2.innerHTML=o2;pcur();
+  };
+  pcur=()=>{if(!X)return;const xx=frame<=K?X(frame+0.5):X(K+1);for(const c of $('detail').querySelectorAll('.pc')){c.setAttribute('x1',xx);c.setAttribute('x2',xx)}};
+  const fAt=(svg,e)=>{const r=svg.getBoundingClientRect(),W=r.width,mr=W<360?8:92;return Math.max(0,Math.min(K,Math.floor((e.clientX-r.left-30)/(W-30-mr)*(K+1))))};
+  for(const id of ['ps1','ps2']){
+    const svg=$(id);
+    svg.addEventListener('pointermove',e=>{if(!X)return;const f=fAt(svg,e),xx=X(f+0.5),tip=$('ptip'),box=$('detail').getBoundingClientRect();
+      for(const h of $('detail').querySelectorAll('.ph')){h.setAttribute('x1',xx);h.setAttribute('x2',xx);h.setAttribute('visibility','visible')}
+      tip.innerHTML=tr().tip_step(f,lam[f].toFixed(3))+'<br>'+lines.map(l=>sw(l)+tr().tip_v(esc(l.name),l.cnt[f])+(l.other?'':tr().tip_m(l.p[f]==null?null:l.p[f].toFixed(3),k3))).join('<br>');
+      tip.hidden=false;const tx=e.clientX-box.left+12,ty=e.clientY-box.top+12;tip.style.left=Math.min(tx,box.width-tip.offsetWidth-8)+'px';tip.style.top=ty+'px'});
+    svg.addEventListener('pointerleave',()=>{$('ptip').hidden=true;for(const h of $('detail').querySelectorAll('.ph'))h.setAttribute('visibility','hidden')});
+    svg.addEventListener('click',e=>{stop();setFrame(fAt(svg,e))});
+  }
+  pdraw();
+}
+
+function setFrame(f){frame=Math.max(0,Math.min(D.F-1,f));render()}
+function stop(){clearInterval(timer);timer=null;$('play').textContent=tr().play}
+function play(){if(timer)return stop();if(frame>=D.F-1)frame=0;$('play').textContent=tr().pause;timer=setInterval(()=>{if(frame>=D.F-1)return stop();setFrame(frame+1)},Math.round(1000/fps))}
+
+function legend(){$('legend').innerHTML=tr().legend[mode]}
+
+async function getJSON(url,label,my){
+  const r=await fetch(url);if(!r.ok)throw new Error(r.status);
+  if(!r.body||!r.body.getReader)return r.json();
+  const total=+r.headers.get('Content-Length')||0,rd=r.body.getReader(),chunks=[];let n=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);n+=value.length;
+    if(my===ticket)$('find').textContent=tr().loadT(label,(n/1e6).toFixed(1),total&&n<=total?' / '+(total/1e6).toFixed(1):'')}
+  const buf=new Uint8Array(n);let o=0;for(const c of chunks){buf.set(c,o);o+=c.length}
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+async function load(j,T){
+  stop();si=j;curT=T;const my=++ticket,f=fileOf(j,T),label=tr().labT(TRACES[j].label,T);
+  [...$('traces').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===j));
+  [...$('Ts').children].forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.t===T);b.disabled=!TRACES[j].T.includes(+b.dataset.t)});
+  [...$('traces').children].forEach((b,i)=>{b.disabled=!TRACES[i].T.includes(T)});
+  try{HEX=await HEXP;if(!cache[f])cache[f]=build(await getJSON(f,label,my))}catch(e){if(my===ticket)fail();return}
+  if(my!==ticket)return;
+  D=cache[f];D.label=TRACES[j].label;setup();
+}
+const fail=()=>{$('find').textContent=tr().failed(tr().labT(TRACES[si].label,curT))};
+
+$('traces').innerHTML=TRACES.map((t,j)=>`<button data-j="${j}" aria-pressed="false">${esc(t.label)}</button>`).join('');
+$('traces').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(+b.dataset.j,curT).catch(fail)});
+$('Ts').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(si,+b.dataset.t).catch(fail)});
+$('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fps=+b.dataset.fps;[...$('speed').children].forEach(x=>x.setAttribute('aria-pressed',x===b));if(timer){stop();play()}});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;[...$('modes').children].forEach(x=>x.setAttribute('aria-pressed',x===b));legend();if(D)render()});
+$('galley').addEventListener('click',e=>{const s=e.target.closest('.t');if(!s||!D)return;sel=+s.dataset.i;detail(sel);render()});
+$('slider').addEventListener('input',e=>{stop();setFrame(+e.target.value)});
+$('first').onclick=()=>{stop();setFrame(0)};$('last').onclick=()=>{stop();setFrame(D.F-1)};
+$('prev').onclick=()=>{stop();setFrame(frame-1)};$('next').onclick=()=>{stop();setFrame(frame+1)};
+$('play').onclick=()=>play();
+$('chart').addEventListener('click',e=>{if(!chartX)return;const r=$('chart').getBoundingClientRect(),W=r.width;stop();setFrame(Math.round((e.clientX-r.left-34)/(W-42)*(D.F-1)))});
+document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
+const ro=new ResizeObserver(()=>drawChart());ro.observe($('fig'));
+const pro=new ResizeObserver(()=>{if(pdraw)pdraw()});pro.observe($('detail'));
+legend();noDetail();
+load(0,512).catch(fail);
+}
+</script>
+</body>
+</html>
