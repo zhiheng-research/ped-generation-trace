@@ -554,7 +554,7 @@ function detail(i){
   <p>${esc(where[0].toUpperCase()+where.slice(1))}. ${stTxt} At step ${K}: ${nS+nB} ${nS+nB===1?'vote':'votes'} (${nS} drawn from the model's posterior${mdl?'':`, ${nB} κ background`})${nR?`, cleared by reset ${nR} ${nR===1?'time':'times'}`:''}. Posterior before final decoding: ${topK(K)}.</p>
   <p class="pt">${kap>0?'Votes in N for each of the 22 tokens at the current step; the lighter part of a bar counts κ background votes':'Votes for each of the 22 tokens at the current step: MDM reveals a position once, with a single vote that never changes'}</p>
   <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes for every token at this position at the current step"></svg></div>
-  <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):tcode(l.t)}</span>`).join('')}${kap>0?'<span><i style="background:var(--mute);height:1px"></i>κΛ expected background per token</span>':''}</div>
+  <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):tcode(l.t)}</span>`).join('')}</div>
   <p class="pt">Vote counts over the steps${nR?' (drop when reset)':''}</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="Vote counts of each token at this position over the steps"></svg></div>
   <p class="pt">Posterior m over all 22 tokens and every step (colour ∝ √m)</p><div class="pfig heat" id="pf2"><canvas id="pc2"></canvas><svg id="ps2" role="img" aria-label="Posterior of every token at this position over the steps"></svg></div>
   <div class="ptip" id="ptip" hidden></div>
@@ -586,7 +586,6 @@ function detail(i){
     const ymax=Math.max(1,...lines.map(l=>Math.max(...l.cnt))),Y1=c=>mt+(H1-mt-mb)*(1-c/ymax);
     const yv=ymax>=4?[0,Math.round(ymax/2),ymax]:[0,ymax];
     let o1=yv.map(q=>`<line x1="${ml}" x2="${X(K+1)}" y1="${Y1(q)}" y2="${Y1(q)}" stroke="var(--rule)"/><text x="${ml-6}" y="${Y1(q)+4}" text-anchor="end">${q}</text>`).join('');
-    if(kap>0){let p=`M${X(0)},${Y1(0)}`;for(let f=1;f<=K;f++)p+=`H${X(f)}V${Y1(Math.min(ymax,kap*lam[f]))}`;p+=`H${X(K+1)}`;o1+=`<path d="${p}" fill="none" stroke="var(--mute)" stroke-width="1"/>`}
     for(const l of [...lines].reverse()){const a=l.cnt;let p=`M${X(0)},${Y1(a[0])}`;for(let f=1;f<=K;f++)p+=`H${X(f)}V${Y1(a[f])}`;p+=`H${X(K+1)}`;
       o1+=`<path d="${p}" fill="none" stroke="${l.col}" stroke-width="2"${l.other?' stroke-dasharray="4 3"':''} stroke-linejoin="round"/>`}
     if(mr>40){const lab=lines.map(l=>({l,y:Y1(l.cnt[K])})).sort((a,b)=>a.y-b.y);
@@ -618,7 +617,7 @@ function detail(i){
   const s1=$('ps1'),s2=$('ps2'),s0=$('ps0');
   const fAt1=e=>{const r=s1.getBoundingClientRect(),W=r.width,mr=W<360?8:92;return Math.max(0,Math.min(K,Math.floor((e.clientX-r.left-30)/(W-30-mr)*(K+1))))};
   s1.addEventListener('pointermove',e=>{if(!X)return;const f=fAt1(e),xx=X(f+0.5);for(const h of $('detail').querySelectorAll('.ph')){h.setAttribute('x1',xx);h.setAttribute('x2',xx);h.setAttribute('visibility','visible')}
-    showTip(e,`<b>Step ${f}</b>, Λ = ${lam[f].toFixed(3)}<br>`+lines.map(l=>sw(l)+`${esc(l.name)}: ${Math.round(l.cnt[f])} ${Math.round(l.cnt[f])===1?'vote':'votes'}`+(l.other?'':`, m ${l.p[f].toFixed(3)}`)).join('<br>')+(kap>0?`<br>κΛ = ${(kap*lam[f]).toFixed(2)} expected background per token`:''))});
+    showTip(e,`<b>Step ${f}</b>, Λ = ${lam[f].toFixed(3)}<br>`+lines.map(l=>sw(l)+`${esc(l.name)}: ${Math.round(l.cnt[f])} ${Math.round(l.cnt[f])===1?'vote':'votes'}`+(l.other?'':`, m ${l.p[f].toFixed(3)}`)).join('<br>'))});
   s1.addEventListener('pointerleave',()=>{tip.hidden=true;for(const h of $('detail').querySelectorAll('.ph'))h.setAttribute('visibility','hidden')});
   s1.addEventListener('click',e=>{stop();setFrame(fAt1(e))});
   s2.addEventListener('pointermove',e=>{const g=JSON.parse(s2.dataset.geo||'null');if(!g)return;const r=s2.getBoundingClientRect(),f=Math.floor((e.clientX-r.left-g.x)/g.w*(K+1)),v=Math.floor((e.clientY-r.top-g.y)/g.h*V);
