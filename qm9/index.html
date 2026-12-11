@@ -458,7 +458,7 @@ function molTexts(f){   // title, SMILES line and note of the molecule panel at 
   const who=mode==='ord'?'Final molecule, by settle time':f===K+1?'Final molecule':`${mode==='ev'?'Evidence leader':'x̂₀'} at step ${f}`;
   const row=curRow(f),bad=new Set(e.bad||[]);let smi='';
   row.forEach((t,i)=>{if(!DROP.has(t))smi+=`<span data-i="${i}" class="${i===sel?'sel':''}${bad.has(i)?' err':''}">${esc(VOC[t])}</span>`});
-  const st=e.st==='ok'?`A valid molecule: QED ${e.qed==null?'n/a':e.qed.toFixed(2)}, ${e.novel?'not in QM9':'a QM9 molecule'}.`
+  const st=e.st==='ok'?`A valid molecule: QED ${e.qed==null?'n/a':e.qed.toFixed(2)}, ${e.novel?'novel (not among the 133,798 QM9 molecules)':'not novel (a QM9 molecule)'}.`
     :e.st==='chem'?`Not a valid molecule: the string parses, but ${esc(niceMsg(e))}${e.bad&&e.bad.length?' (marked)':''}. Drawn as written.`
     :e.st==='syn'?`Not a valid molecule: the string does not parse: ${esc(niceMsg(e))}${e.bad&&e.bad.length?` at ${e.bad.map(p=>'position '+(p+1)).join(', ')} (wavy underline)`:''}.`
     :'The string is empty: every position holds <bos>, <eos> or <pad>.';
