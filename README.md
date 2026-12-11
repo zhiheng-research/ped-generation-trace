@@ -69,15 +69,15 @@ hold `<bos>`, a SMILES string, `<eos>` and `<pad>`. A string is decoded as in th
 sanitizes it.
 
 - **Views**: the token string as a grid coloured by token kind (atom / bond or ring closure / branch;
-  `bos`, `eos`, `·` = `<pad>`) in the three modes (evidence leader of N, model prediction x̂₀ faded by its
-  probability, settle time); a space-time map of the whole run in the same modes; the 2D structure of the
-  string the current view shows (the evidence leader, i.e. the leading token of N wherever a position has
-  votes and x̂₀ at the others; x̂₀; or the final sample coloured by settle time), with its decoded SMILES
+  `bos`, `eos`, `·` = `<pad>`) in two modes (evidence leader of N, settle time); a space-time map of the
+  whole run in the same modes; the 2D structure of the string the current view shows (the evidence
+  leader, i.e. the leading token of N wherever a position has votes and x̂₀ at the others; or the final
+  sample coloured by settle time), with its decoded SMILES
   under it. Atoms and bonds link to the token positions that write them (click either). A string that
   parses but fails sanitizing (valence, aromaticity) is still drawn, with the atoms RDKit names marked; a
   string that does not parse gets RDKit's message, and the token it points at is underlined. A strip
-  gives, at every step, whether the string of the current view (the evidence leader, or x̂₀; the evidence
-  leader in the settle-time view) is a valid molecule, parses but fails RDKit's checks, or does not parse.
+  gives, at every step, whether the evidence-leader string is a valid molecule, parses but fails RDKit's
+  checks, or does not parse.
 - **One position in full**: the protein page's bar chart of the current votes (κ background lighter), vote
   counts over the steps and heat map of m, over the tokens that get model votes or m ≥ 0.02 at that
   position at some step; in the bar chart a last bar, “rest”, adds up the votes of the other ids (κ
