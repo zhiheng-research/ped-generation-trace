@@ -178,7 +178,7 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
     <section class="box">
       <h2>The token string</h2>
       <div class="seq" id="seq" aria-live="off"></div>
-      <p class="note">One cell per position of the 32-token window, numbered from 1. <code>bos</code> and <code>eos</code> mark the start and end of a molecule, <code>·</code> is <code>&lt;pad&gt;</code>; all three are dropped wherever they stand when the string is decoded, and the rest is joined into the SMILES that RDKit reads (shown under the molecule). Click a cell to follow that position. Keyboard: space to play or pause, ← → to step.</p>
+      <p class="note">One cell per position of the 32-token window, numbered from 1. <code>bos</code> and <code>eos</code> mark the start and end of a molecule, <code>·</code> is <code>&lt;pad&gt;</code>. <code>bos</code>, <code>eos</code> and <code>·</code> are removed wherever they appear; the remaining tokens, in order, form the SMILES string RDKit reads (shown under the molecule). Click a cell to follow that position. Keyboard: space to play or pause, ← → to step.</p>
     </section>
     <section class="box">
       <h2>The whole run at once</h2>
