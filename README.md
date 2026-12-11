@@ -78,9 +78,10 @@ sanitizes it.
   string that does not parse gets RDKit's message, and the token it points at is underlined. A strip
   gives, at every step, whether the evidence-leader string is a valid molecule, parses but fails RDKit's
   checks, or does not parse.
-- **One position in full**: the ballot, vote counts and heat map of the protein page, over the tokens that
-  get model votes or m ≥ 0.02 at that position at some step (the other ids only collect κ background
-  votes, which are spread over all 40).
+- **One position in full**: the protein page's bar chart of the current votes (κ background lighter), vote
+  counts over the steps and heat map of m, over the tokens that get model votes or m ≥ 0.02 at that
+  position at some step; in the bar chart a last bar, “rest”, adds up the votes of the other ids (κ
+  background votes, which are spread over all 40).
 - **Samplers**, in the page's order: PED κ = 0.03 + reset σ = 0.04 and PED κ = 0.03 (τ-leaping), the same
   25k-step checkpoint (EMA weights), and MDM, the guidance-repository MDLM run of the QM9 report (EMA weights)
   through the same loop as a κ = 0 posterior (reveal_step on the τ grid of LogLinear(0, −log 1e-3), as in

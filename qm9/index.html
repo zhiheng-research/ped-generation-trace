@@ -104,7 +104,7 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .plg i.dash,.ptip i.dash{background:repeating-linear-gradient(90deg,var(--mute) 0 4px,transparent 4px 7px)!important}
 .pt{font-size:13px;color:var(--mute);margin:12px 0 0}
 .pfig{position:relative;height:160px}
-.pfig.ballot{height:210px}
+.pfig.ballot{height:170px}
 .pfig.heat{height:200px}
 .pfig svg,.pfig canvas{position:absolute;inset:0;width:100%;height:100%}
 .pfig svg{cursor:crosshair}
@@ -560,7 +560,9 @@ function detail(i){
   let cols=[...Array(V).keys()].filter(v=>v===fin||sgPeak(v)>0||peakM(v)>=0.02);
   if(cols.length>14)cols=[fin,...cols.filter(v=>v!==fin).sort((a,b)=>sgPeak(b)-sgPeak(a)||peakM(b)-peakM(a)).slice(0,13)];
   cols.sort((a,b)=>a-b);
-  const nCol=cols.length,hidden=V-nCol;
+  const nCol=cols.length,hidden=V-nCol,hid=[...Array(V).keys()].filter(v=>!cols.includes(v));
+  let oth=null;if(hid.length){const a=new Float32Array(K+1),b=new Float32Array(K+1);for(const v of hid)for(let f=0;f<=K;f++){a[f]+=sg[v][f];b[f]+=bgv[v][f]}
+    if(Math.max(...a)+Math.max(...b)>0)oth={sg:a,bg:b,peak:Math.max(...Array.from(a,(x,f)=>x+b[f]))}}
   const others=[...Array(V).keys()].filter(v=>v!==fin&&peak(v)>0).sort((a,b)=>peak(b)-peak(a)||a-b);
   const shown=[fin,...others.slice(0,3)],rest=others.slice(3);
   const lc=['var(--ink)','var(--s4)','var(--s5)','var(--s7)'],colOf=new Map(shown.map((t,j)=>[t,lc[j]]));
@@ -591,9 +593,9 @@ function detail(i){
   const mdl=D.kap===0;
   $('detail').innerHTML=`<h2>Position ${i+1}: final ${tcode(fin)}</h2>
   <p>In the final sample ${role}. ${stTxt} At step ${K}: ${nS+nB} ${nS+nB===1?'vote':'votes'} (${nS} drawn from the model's posterior${mdl?'':`, ${nB} κ background`})${nR?`, cleared by reset ${nR} ${nR===1?'time':'times'}`:''}. Posterior before final decoding: ${topK(K)}.</p>
-  <p class="pt">${kap>0?`Ballot at the current step: votes in N for each token (bottom part drawn from m, light top part κ background, spread over all 40 tokens; the grey line is the background expected per token, κΛ), and the posterior m the next votes are drawn from. Shown: the ${nCol} tokens that get model votes or m ≥ 0.02 here at some step${hidden?`; the other ${hidden} only collect background votes`:''}`:`Ballot at the current step: MDM reveals a position once, with a single vote that never changes; below, the posterior m it was drawn from. Shown: the ${nCol} tokens with a vote or m ≥ 0.02 here at some step`}</p>
-  <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes and posterior for the main tokens at this position"></svg></div>
-  <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):scode(l.t)}</span>`).join('')}${kap>0?'<span><i style="background:var(--mute);height:1px"></i>κΛ expected background per token</span>':''}</div>
+  <p class="pt">${kap>0?`Votes in N for each token at the current step; the lighter part of a bar counts κ background votes. Shown: the ${nCol} tokens that get model votes or m ≥ 0.02 here at some step${oth?`; the last bar, “rest”, adds up the other ${hidden}`:''}`:`Votes for each token at the current step: MDM reveals a position once, with a single vote that never changes. Shown: the ${nCol} tokens with a vote or m ≥ 0.02 here at some step`}</p>
+  <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes for the main tokens at this position at the current step"></svg></div>
+  <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):scode(l.t)}</span>`).join('')}</div>
   <p class="pt">Vote counts over the steps (model + background${nR?'; drop when reset':''})</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="Vote counts of each token at this position over the steps"></svg></div>
   <p class="pt">Posterior m of the same ${nCol} tokens at every step (colour ∝ √m)</p><div class="pfig heat" id="pf2"><canvas id="pc2"></canvas><svg id="ps2" role="img" aria-label="Posterior of the main tokens at this position over the steps"></svg></div>
   <div class="ptip" id="ptip" hidden></div>
@@ -601,21 +603,22 @@ function detail(i){
   const tip=$('ptip'),showTip=(e,html)=>{const box=$('detail').getBoundingClientRect();tip.innerHTML=html;tip.hidden=false;
     tip.style.left=Math.max(4,Math.min(e.clientX-box.left+12,box.width-tip.offsetWidth-8))+'px';tip.style.top=(e.clientY-box.top+14)+'px'};
   let X=null,bal=null;
-  const drawBallot=()=>{
+  const drawBallot=()=>{   // live vote counts at the current step (as on the protein page)
     const s=$('ps0');if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
-    const f=Math.min(frame,K),ml=30,mr=6,cw=(W-ml-mr)/nCol,bw=Math.min(18,cw*0.62),hv=H*0.46,mid=hv+28,hp=H-mid-6;
-    const ymax=Math.max(1,...cols.map(v=>peak(v)),kap*lam[K]),Yv=c=>8+(hv-8)*(1-c/ymax),Yp=p=>mid+hp*(1-p);
-    let o=`<line x1="${ml}" x2="${W-mr}" y1="${hv}" y2="${hv}" stroke="var(--rule)"/><line x1="${ml}" x2="${W-mr}" y1="${mid+hp}" y2="${mid+hp}" stroke="var(--rule)"/>`;
-    o+=`<text x="${ml-6}" y="${Yv(ymax)+4}" text-anchor="end">${Math.round(ymax*10)/10}</text><text x="${ml-6}" y="${hv}" text-anchor="end">0</text><text x="${ml-6}" y="${mid+8}" text-anchor="end">m 1</text><text x="${ml-6}" y="${mid+hp}" text-anchor="end">0</text>`;
-    cols.forEach((v,c)=>{
-      const cx=ml+cw*(c+0.5),col=colOf.get(v)||'var(--mute)',a=sg[v][f],b=bgv[v][f],p=pm(f,i,v);
-      if(a>0)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yv(a).toFixed(1)}" width="${bw.toFixed(1)}" height="${(hv-Yv(a)).toFixed(1)}" fill="${col}"/>`;
-      if(b>0)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yv(a+b).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,Yv(a)-Yv(a+b)-(a>0?2:0)).toFixed(1)}" fill="${col}" fill-opacity=".35"/>`;
-      if(p>0.0005)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Yp(p).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.5,mid+hp-Yp(p)).toFixed(1)}" fill="${col}"/>`;
-      const lab=ch(v);o+=`<text x="${cx.toFixed(1)}" y="${hv+16}" text-anchor="middle" style="${lab.length>3?'font-size:9px;':''}${v===fin?'fill:var(--ink);font-weight:700':''}">${esc(lab)}</text>`;
-    });
-    if(kap>0){const e=kap*lam[f];o+=`<line x1="${ml}" x2="${W-mr}" y1="${Yv(e).toFixed(1)}" y2="${Yv(e).toFixed(1)}" stroke="var(--mute)"/>`}
-    s.innerHTML=o;bal={ml,cw};
+    const nb=nCol+(oth?1:0),f=Math.min(frame,K),ml=30,mr=6,mt=16,mb=22,cw=(W-ml-mr)/nb,bw=Math.min(18,cw*0.62),base=H-mb;
+    const ymax=Math.max(1,...cols.map(v=>peak(v)),oth?oth.peak:0),Y=c=>mt+(base-mt)*(1-c/ymax);
+    const ticks=ymax>=4?[0,Math.round(ymax/2),ymax]:[0,ymax];
+    let o=ticks.map(q=>`<line x1="${ml}" x2="${W-mr}" y1="${Y(q).toFixed(1)}" y2="${Y(q).toFixed(1)}" stroke="var(--rule)"/><text x="${ml-6}" y="${(Y(q)+4).toFixed(1)}" text-anchor="end">${q}</text>`).join('');
+    const bar=(c,a,b,col,lab,bold)=>{
+      const cx=ml+cw*(c+0.5),n=a+b,x=(cx-bw/2).toFixed(1);
+      if(a>0)o+=`<rect x="${x}" y="${Y(a).toFixed(1)}" width="${bw.toFixed(1)}" height="${(base-Y(a)).toFixed(1)}" fill="${col}"/>`;
+      if(b>0)o+=`<rect x="${x}" y="${Y(n).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,Y(a)-Y(n)-(a>0?2:0)).toFixed(1)}" fill="${col}" fill-opacity=".35"/>`;
+      if(n>0)o+=`<text x="${cx.toFixed(1)}" y="${(Y(n)-4).toFixed(1)}" text-anchor="middle" style="fill:var(--ink);font-size:11px">${n}</text>`;
+      o+=`<text x="${cx.toFixed(1)}" y="${base+15}" text-anchor="middle" style="${lab.length>3?'font-size:9px;':''}${bold?'fill:var(--ink);font-weight:700':''}">${esc(lab)}</text>`;
+    };
+    cols.forEach((v,c)=>bar(c,sg[v][f],bgv[v][f],colOf.get(v)||'var(--mute)',ch(v),v===fin));
+    if(oth)bar(nCol,oth.sg[f],oth.bg[f],'var(--mute)','rest',false);
+    s.innerHTML=o;bal={ml,cw,nb};
   };
   pdraw=()=>{
     const s1=$('ps1'),s2=$('ps2'),cv=$('pc2');if(!s1||!s2)return;
@@ -624,7 +627,6 @@ function detail(i){
     const ymax=Math.max(1,...lines.map(l=>Math.max(...l.cnt))),Y1=c=>mt+(H1-mt-mb)*(1-c/ymax);
     const yv=ymax>=4?[0,Math.round(ymax/2),ymax]:[0,ymax];
     let o1=yv.map(q=>`<line x1="${ml}" x2="${X(K+1)}" y1="${Y1(q)}" y2="${Y1(q)}" stroke="var(--rule)"/><text x="${ml-6}" y="${Y1(q)+4}" text-anchor="end">${q}</text>`).join('');
-    if(kap>0){let p=`M${X(0)},${Y1(0)}`;for(let f=1;f<=K;f++)p+=`H${X(f)}V${Y1(Math.min(ymax,kap*lam[f]))}`;p+=`H${X(K+1)}`;o1+=`<path d="${p}" fill="none" stroke="var(--mute)" stroke-width="1"/>`}
     for(const l of [...lines].reverse()){const a=l.cnt;let p=`M${X(0)},${Y1(a[0])}`;for(let f=1;f<=K;f++)p+=`H${X(f)}V${Y1(a[f])}`;p+=`H${X(K+1)}`;
       o1+=`<path d="${p}" fill="none" stroke="${l.col}" stroke-width="2"${l.other?' stroke-dasharray="4 3"':''} stroke-linejoin="round"/>`}
     if(mr>40){const lab=lines.map(l=>({l,y:Y1(l.cnt[K])})).sort((a,b)=>a.y-b.y);
@@ -655,15 +657,17 @@ function detail(i){
   const s1=$('ps1'),s2=$('ps2'),s0=$('ps0');
   const fAt1=e=>{const r=s1.getBoundingClientRect(),W=r.width,mr=W<360?8:92;return Math.max(0,Math.min(K,Math.floor((e.clientX-r.left-40)/(W-40-mr)*(K+1))))};
   s1.addEventListener('pointermove',e=>{if(!X)return;const f=fAt1(e),xx=X(f+0.5);for(const h of $('detail').querySelectorAll('.ph')){h.setAttribute('x1',xx);h.setAttribute('x2',xx);h.setAttribute('visibility','visible')}
-    showTip(e,`<b>Step ${f}</b>, Λ = ${lam[f].toFixed(3)}<br>`+lines.map(l=>sw(l)+`${esc(l.name)}: ${Math.round(l.cnt[f])} ${Math.round(l.cnt[f])===1?'vote':'votes'}`+(l.other?'':`, m ${l.p[f].toFixed(3)}`)).join('<br>')+(kap>0?`<br>κΛ = ${(kap*lam[f]).toFixed(2)} expected background per token`:''))});
+    showTip(e,`<b>Step ${f}</b>, Λ = ${lam[f].toFixed(3)}<br>`+lines.map(l=>sw(l)+`${esc(l.name)}: ${Math.round(l.cnt[f])} ${Math.round(l.cnt[f])===1?'vote':'votes'}`+(l.other?'':`, m ${l.p[f].toFixed(3)}`)).join('<br>'))});
   s1.addEventListener('pointerleave',()=>{tip.hidden=true;for(const h of $('detail').querySelectorAll('.ph'))h.setAttribute('visibility','hidden')});
   s1.addEventListener('click',e=>{stop();setFrame(fAt1(e))});
   s2.addEventListener('pointermove',e=>{const g=JSON.parse(s2.dataset.geo||'null');if(!g)return;const r=s2.getBoundingClientRect(),f=Math.floor((e.clientX-r.left-g.x)/g.w*(K+1)),c=Math.floor((e.clientY-r.top-g.y)/g.h*nCol);
     if(f<0||f>K||c<0||c>=nCol){tip.hidden=true;return}showTip(e,`<b>Step ${f}</b>: m(${esc(tname(cols[c]))}) = ${pm(f,i,cols[c]).toFixed(3)}`)});
   s2.addEventListener('pointerleave',()=>{tip.hidden=true});
   s2.addEventListener('click',e=>{const g=JSON.parse(s2.dataset.geo||'null');if(!g)return;const r=s2.getBoundingClientRect();stop();setFrame(Math.max(0,Math.min(K,Math.floor((e.clientX-r.left-g.x)/g.w*(K+1)))))});
-  s0.addEventListener('pointermove',e=>{if(!bal)return;const r=s0.getBoundingClientRect(),c=Math.floor((e.clientX-r.left-bal.ml)/bal.cw);if(c<0||c>=nCol){tip.hidden=true;return}
-    const v=cols[c],f=Math.min(frame,K),a=sg[v][f],b=bgv[v][f];showTip(e,`<b>${esc(tname(v))}</b> at step ${f}<br>${a+b} ${a+b===1?'vote':'votes'}: ${a} from the model${mdl?'':`, ${b} κ background`}<br>m = ${pm(f,i,v).toFixed(3)}`)});
+  s0.addEventListener('pointermove',e=>{if(!bal)return;const r=s0.getBoundingClientRect(),c=Math.floor((e.clientX-r.left-bal.ml)/bal.cw);if(c<0||c>=bal.nb){tip.hidden=true;return}
+    const f=Math.min(frame,K);
+    if(c>=nCol){const a=oth.sg[f],b=oth.bg[f];showTip(e,`<b>Rest: the other ${hidden} tokens</b> at step ${f}<br>${a+b} ${a+b===1?'vote':'votes'}: ${a} from the model, ${b} κ background`);return}
+    const v=cols[c],a=sg[v][f],b=bgv[v][f];showTip(e,`<b>${esc(tname(v))}</b> at step ${f}<br>${a+b} ${a+b===1?'vote':'votes'}: ${a} from the model${mdl?'':`, ${b} κ background`}<br>m = ${pm(f,i,v).toFixed(3)}`)});
   s0.addEventListener('pointerleave',()=>{tip.hidden=true});
   pdraw();
 }
