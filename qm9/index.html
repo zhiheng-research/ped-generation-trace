@@ -95,7 +95,8 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 #moltitle{flex:1 1 100%}   /* the title keeps its own line, so its length never moves the buttons */
 .vq{position:relative;height:46px;margin-top:6px}
 .vq svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
-.detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px}
+.detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px;grid-column:1/-1}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:4px 24px;align-items:start;margin-top:6px}
 .detail p{margin:4px 0;font-size:14px}
 .plg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin:10px 0 2px}
 .plg i,.ptip i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
@@ -113,7 +114,7 @@ details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
 .hist{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 .hist th,.hist td{text-align:left;padding:4px 6px;border-top:1px solid var(--rule);vertical-align:top}
 .hist td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.scroll{overflow-x:auto}
+.scroll{overflow:auto;max-height:50vh}
 code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{color:var(--mute);font-size:13px;margin:6px 0 0}
 .sw{display:inline-block;width:14px;height:12px;border-radius:2px;vertical-align:middle;margin-right:5px}
@@ -199,8 +200,8 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
       <div class="vq" id="vqfig"><svg id="vq" role="img" aria-label="Whether the string of the current view is a valid molecule, step by step"></svg></div>
       <p class="note">The strip follows the evidence-leader string (the leading token of N wherever a position has votes, x̂₀ at the others) over the steps: at each step it is a valid molecule, parses but fails RDKit's checks, or does not parse. Hover the strip for the string, click it to jump to a step.</p>
     </section>
-    <section class="detail" id="detail"></section>
   </div>
+  <section class="detail" id="detail"></section>
 </main>
 <script>
 {
@@ -580,11 +581,21 @@ function detail(i){
   const mdl=D.kap===0;
   $('detail').innerHTML=`<h2>Position ${i+1}: final ${tcode(fin)}</h2>
   <p>In the final sample ${role}. ${stTxt} At step ${K}: ${nS+nB} ${nS+nB===1?'vote':'votes'} (${nS} drawn from the model's posterior${mdl?'':`, ${nB} κ background`})${nR?`, cleared by reset ${nR} ${nR===1?'time':'times'}`:''}. Posterior before final decoding: ${topK(K)}.</p>
-  <p class="pt">${kap>0?'Votes in N for each token at the current step; the lighter part of a bar counts κ background votes':'Votes for each token at the current step: MDM reveals a position once, with a single vote that never changes'}</p>
-  <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes for the main tokens at this position at the current step"></svg></div>
-  <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):scode(l.t)}</span>`).join('')}</div>
-  <p class="pt">Vote counts over the steps (model + background${nR?'; drop when reset':''})</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="Vote counts of each token at this position over the steps"></svg></div>
-  <p class="pt">Posterior m of the same ${nCol} tokens at every step (colour ∝ √m)</p><div class="pfig heat" id="pf2"><canvas id="pc2"></canvas><svg id="ps2" role="img" aria-label="Posterior of the main tokens at this position over the steps"></svg></div>
+  <div class="pgrid">
+    <div>
+      <p class="pt">${kap>0?'Votes in N for each token at the current step; the lighter part of a bar counts κ background votes':'Votes for each token at the current step: MDM reveals a position once, with a single vote that never changes'}</p>
+      <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes for the main tokens at this position at the current step"></svg></div>
+      <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):scode(l.t)}</span>`).join('')}</div>
+    </div>
+    <div>
+      <p class="pt">Vote counts over the steps (model + background${nR?'; drop when reset':''})</p>
+      <div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="Vote counts of each token at this position over the steps"></svg></div>
+    </div>
+    <div>
+      <p class="pt">Posterior m of the same ${nCol} tokens at every step (colour ∝ √m)</p>
+      <div class="pfig heat" id="pf2"><canvas id="pc2"></canvas><svg id="ps2" role="img" aria-label="Posterior of the main tokens at this position over the steps"></svg></div>
+    </div>
+  </div>
   <div class="ptip" id="ptip" hidden></div>
   <details><summary>Vote history (${ks.length} ${ks.length===1?'step':'steps'} with votes)</summary><div class="scroll"><table class="hist"><thead><tr><th>Step</th><th>Λ</th><th>Votes this step</th><th>Leader after</th><th>m the votes were drawn from (top 3)</th></tr></thead><tbody>${body||'<tr><td colspan="5">This position received no votes on the grid</td></tr>'}</tbody></table></div>${ks.some(k=>tieOf(k+1))?'<p class="note">“=” marks tied vote counts. The string view keeps the earlier leader until one token pulls ahead; the final token is drawn from m(N_K), which can break a tie either way.</p>':''}</details>`;
   const tip=$('ptip'),showTip=(e,html)=>{const box=$('detail').getBoundingClientRect();tip.innerHTML=html;tip.hidden=false;
