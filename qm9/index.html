@@ -593,7 +593,7 @@ function detail(i){
   const mdl=D.kap===0;
   $('detail').innerHTML=`<h2>Position ${i+1}: final ${tcode(fin)}</h2>
   <p>In the final sample ${role}. ${stTxt} At step ${K}: ${nS+nB} ${nS+nB===1?'vote':'votes'} (${nS} drawn from the model's posterior${mdl?'':`, ${nB} κ background`})${nR?`, cleared by reset ${nR} ${nR===1?'time':'times'}`:''}. Posterior before final decoding: ${topK(K)}.</p>
-  <p class="pt">${kap>0?`Votes in N for each token at the current step; the lighter part of a bar counts κ background votes. Shown: the ${nCol} tokens that get model votes or m ≥ 0.02 here at some step${oth?`; the last bar, “rest”, adds up the other ${hidden}`:''}`:`Votes for each token at the current step: MDM reveals a position once, with a single vote that never changes. Shown: the ${nCol} tokens with a vote or m ≥ 0.02 here at some step`}</p>
+  <p class="pt">${kap>0?'Votes in N for each token at the current step; the lighter part of a bar counts κ background votes':'Votes for each token at the current step: MDM reveals a position once, with a single vote that never changes'}</p>
   <div class="pfig ballot" id="pf0"><svg id="ps0" role="img" aria-label="Votes for the main tokens at this position at the current step"></svg></div>
   <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):scode(l.t)}</span>`).join('')}</div>
   <p class="pt">Vote counts over the steps (model + background${nR?'; drop when reset':''})</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="Vote counts of each token at this position over the steps"></svg></div>
