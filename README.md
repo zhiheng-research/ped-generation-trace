@@ -75,9 +75,9 @@ sanitizes it.
   votes and x̂₀ at the others; x̂₀; or the final sample coloured by settle time), with its decoded SMILES
   under it. Atoms and bonds link to the token positions that write them (click either). A string that
   parses but fails sanitizing (valence, aromaticity) is still drawn, with the atoms RDKit names marked; a
-  string that does not parse gets RDKit's message, and the token it points at is underlined. Two strips
-  give, at every step, whether x̂₀ and the evidence leader are valid molecules, and a chart their QED, with
-  the mean QED of the held-out 5% of QM9 (0.465) as reference.
+  string that does not parse gets RDKit's message, and the token it points at is underlined. A strip
+  gives, at every step, whether the evidence-leader string is a valid molecule, parses but fails RDKit's
+  checks, or does not parse.
 - **One position in full**: the ballot, vote counts and heat map of the protein page, over the tokens that
   get model votes or m ≥ 0.02 at that position at some step (the other ids only collect κ background
   votes, which are spread over all 40).

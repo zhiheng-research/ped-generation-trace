@@ -94,7 +94,7 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .mol svg .hit{cursor:pointer}
 .molhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 #moltitle{flex:1 1 100%}   /* the title keeps its own line, so its length never moves the buttons */
-.vq{position:relative;height:178px;margin-top:6px}
+.vq{position:relative;height:46px;margin-top:6px}
 .vq svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px}
 .detail p{margin:4px 0;font-size:14px}
@@ -199,8 +199,8 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
       <div class="legend" id="mollegend" style="margin-top:6px"></div>
       <p class="note" id="molnote"></p>
       <div class="plg" id="vqleg"></div>
-      <div class="vq" id="vqfig"><svg id="vq" role="img" aria-label="Validity and QED of x-hat-0 and of the evidence leader over the steps"></svg></div>
-      <p class="note">The two strips show, at every step, whether the string of x̂₀ (the posterior's most likely token at every position) and of the evidence leader (the leading token of N wherever a position has votes, x̂₀ at the others) decodes to a valid molecule; below, the QED of the valid ones (gaps where the string is not valid). The grey line is the mean QED of real QM9 molecules (the 5% split no model trains on). The molecule panel follows the view: the evidence leader, x̂₀, or the final sample coloured by settle time. Its 2D layout (RDKit) is turned to match the final molecule over the atoms that come from the same positions. Hover for the strings, click to jump to a step.</p>
+      <div class="vq" id="vqfig"><svg id="vq" role="img" aria-label="Whether the evidence-leader string is a valid molecule, step by step"></svg></div>
+      <p class="note">The strip shows, at every step, whether the evidence-leader string (the leading token of N wherever a position has votes, x̂₀ at the others) is a valid molecule. The molecule panel follows the view: the evidence leader, x̂₀, or the final sample coloured by settle time. Its 2D layout (RDKit) is turned to match the final molecule over the atoms that come from the same positions. Hover the strip for the string, click it to jump to a step.</p>
     </section>
     <section class="detail" id="detail"></section>
   </div>
@@ -525,35 +525,20 @@ function molLegend(){
   $('mollegend').innerHTML=[['N','var(--eN)'],['O','var(--eO)'],['F','var(--eF)']].map(([a,c])=>`<span><b style="color:${c};font-family:Inter,sans-serif">${a}</b>&nbsp;${({N:'nitrogen',O:'oxygen',F:'fluorine'})[a]}</span>`).join('')+'<span>carbon: unlabelled corners</span>'+sel_;
 }
 
-// ---------------------------------------------------------------- validity strips and QED over the steps
+// ---------------------------------------------------------------- validity strip of the evidence leader over the steps
 let vqG=null;
 function drawVQ(){
   const s=$('vq'),W=s.clientWidth,H=s.clientHeight;if(!W||!D)return;
-  const {F,K}=D,ml=54,mr=66,rh=12,r0=6,r1=r0+rh+5,qt=r1+rh+18,qb=H-22,w=(W-ml-mr)/F;
-  const X=f=>ml+w*(f+0.5),Y=q=>qt+(qb-qt)*(1-q);vqG={ml,w,F};
-  const M=D.d.mols,col=st=>st==='ok'?'var(--deep)':st==='chem'?'var(--mute)':'var(--blank)';
+  const {F,K}=D,ml=8,mr=8,rh=14,r0=6,w=(W-ml-mr)/F;
+  const X=f=>ml+w*(f+0.5);vqG={ml,w,F};
+  const M=D.d.mols,arr=D.d.mlead,col=st=>st==='ok'?'var(--deep)':st==='chem'?'var(--mute)':'var(--blank)';
   let o='';
-  for(const [arr,y,lab] of [[D.d.mx0,r0,'x̂₀'],[D.d.mlead,r1,'leader']]){
-    o+=lab==='x̂₀'   // SVG text cannot hold the .xh span: x, a lowered small 0, and a circumflex placed over the x
-      ?`<text x="${ml-8}" y="${y+rh-2}" text-anchor="end">x<tspan font-size="8.5" dy="3">0</tspan></text><text x="${ml-16.6}" y="${y+rh-2}" text-anchor="middle">ˆ</text>`
-      :`<text x="${ml-8}" y="${y+rh-2}" text-anchor="end">${lab}</text>`;
-    for(let a=0;a<F;){let b=a;while(b+1<F&&M[arr[b+1]].st===M[arr[a]].st)b++;
-      o+=`<rect x="${(ml+w*a).toFixed(1)}" y="${y}" width="${Math.max(1,w*(b-a+1)-(w>3?1:0)).toFixed(1)}" height="${rh}" fill="${col(M[arr[a]].st)}"/>`;a=b+1}
-  }
-  o+=[0,0.5,1].map(q=>`<line x1="${ml}" x2="${W-mr}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--rule)"/><text x="${ml-8}" y="${Y(q)+4}" text-anchor="end">${q}</text>`).join('');
-  const rq=D.d.real_qed;o+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(rq)}" y2="${Y(rq)}" stroke="var(--mute)"/><text x="${W-mr+6}" y="${Y(rq)+4}">real ${rq.toFixed(2)}</text>`;
-  const ser=[{k:'x0',col:'var(--s1)',arr:D.d.mx0},{k:'ev',col:'var(--ink)',arr:D.d.mlead}];
-  if(mode==='ev')ser.reverse();
-  for(const sr of ser){
-    const on=mode===sr.k||mode==='ord';let path='',dots='',prev=false;
-    for(let f=0;f<F;f++){const m=M[sr.arr[f]];if(m.st==='ok'&&m.qed!=null){path+=(prev?'L':'M')+X(f).toFixed(1)+','+Y(m.qed).toFixed(1);prev=true;
-        if(F<=40)dots+=`<circle cx="${X(f).toFixed(1)}" cy="${Y(m.qed).toFixed(1)}" r="4" fill="${sr.col}" stroke="var(--bg)" stroke-width="2"/>`}else prev=false}
-    o+=`<g opacity="${on?1:0.35}"><path d="${path}" fill="none" stroke="${sr.col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}</g>`;
-  }
-  o+=[0,Math.round(K/2),K+1].map(f=>`<text x="${X(f)}" y="${H-4}" text-anchor="${f===K+1?'end':'middle'}">${f===K+1?'decode':f}</text>`).join('');
-  o+=`<line id="vqcur" y1="${r0-2}" y2="${qb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line id="vqhov" y1="${r0-2}" y2="${qb}" stroke="var(--mute)" visibility="hidden"/>`;
+  for(let a=0;a<F;){let b=a;while(b+1<F&&M[arr[b+1]].st===M[arr[a]].st)b++;
+    o+=`<rect x="${(ml+w*a).toFixed(1)}" y="${r0}" width="${Math.max(1,w*(b-a+1)-(w>3?1:0)).toFixed(1)}" height="${rh}" fill="${col(M[arr[a]].st)}"/>`;a=b+1}
+  o+=[0,Math.round(K/2),K+1].map(f=>`<text x="${f===0?ml:X(f)}" y="${H-4}" text-anchor="${f===0?'start':f===K+1?'end':'middle'}">${f===K+1?'decode':f}</text>`).join('');
+  o+=`<line id="vqcur" y1="${r0-3}" y2="${r0+rh+3}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line id="vqhov" y1="${r0-3}" y2="${r0+rh+3}" stroke="var(--mute)" visibility="hidden"/>`;
   s.innerHTML=o;vqCursor();
-  $('vqleg').innerHTML=`<span><i class="box" style="background:var(--deep)"></i>valid molecule</span><span><i class="box" style="background:var(--mute)"></i>parses, but RDKit rejects it (valence, aromaticity)</span><span><i class="box" style="background:var(--blank)"></i>does not parse, or empty</span><span><i style="background:var(--s1)"></i>QED of x̂₀</span><span><i style="background:var(--ink)"></i>QED of the evidence leader${D.kap===0?' (for MDM the same string as x̂₀)':''}</span>`;
+  $('vqleg').innerHTML=`<span><i class="box" style="background:var(--deep)"></i>valid molecule</span><span><i class="box" style="background:var(--mute)"></i>parses, but RDKit rejects it (valence, aromaticity)</span><span><i class="box" style="background:var(--blank)"></i>does not parse, or empty</span>`;
 }
 function vqCursor(){const c=$('vqcur');if(c&&vqG){const x=vqG.ml+vqG.w*(frame+0.5);c.setAttribute('x1',x);c.setAttribute('x2',x)}}
 const vqAt=e=>{const r=$('vq').getBoundingClientRect();return vqG?Math.max(0,Math.min(vqG.F-1,Math.floor((e.clientX-r.left-vqG.ml)/vqG.w))):0};
@@ -744,10 +729,10 @@ $('prev').onclick=()=>{stop();setFrame(frame-1)};$('next').onclick=()=>{stop();s
 $('play').onclick=()=>play();
 $('chart').addEventListener('click',e=>{if(!chartX||!D)return;const r=$('chart').getBoundingClientRect();stop();setFrame(Math.round((e.clientX-r.left-34)/(r.width-42)*(D.F-1)))});
 const vtip=document.createElement('div');vtip.className='ptip';vtip.hidden=true;$('vqfig').appendChild(vtip);
-const stTxt=m=>m.st==='ok'?`valid, QED ${m.qed==null?'n/a':m.qed.toFixed(2)}`:m.st==='chem'?'parses, rejected':m.st==='syn'?'does not parse':'empty';
+const stTxt=m=>m.st==='ok'?'valid molecule':m.st==='chem'?'parses, but RDKit rejects it':m.st==='syn'?'does not parse':'empty';
 $('vq').addEventListener('pointermove',e=>{if(!D||!vqG)return;const f=vqAt(e),h=$('vqhov'),x=vqG.ml+vqG.w*(f+0.5);h.setAttribute('x1',x);h.setAttribute('x2',x);h.setAttribute('visibility','visible');
-  const a=D.d.mols[D.d.mx0[f]],b=D.d.mols[D.d.mlead[f]];
-  vtip.innerHTML=`<b>${f>D.K?'Final decoding':'Step '+f}</b><br>x̂₀: <code>${esc(a.s||'(empty)')}</code> ${stTxt(a)}<br>leader: <code>${esc(b.s||'(empty)')}</code> ${stTxt(b)}`;vtip.hidden=false;
+  const b=D.d.mols[D.d.mlead[f]];
+  vtip.innerHTML=`<b>${f>D.K?'Final decoding':'Step '+f}</b><br>leader: <code>${esc(b.s||'(empty)')}</code> ${stTxt(b)}`;vtip.hidden=false;
   const r=$('vqfig').getBoundingClientRect();vtip.style.left=Math.max(4,Math.min(e.clientX-r.left+12,r.width-vtip.offsetWidth-8))+'px';vtip.style.top=(e.clientY-r.top+14)+'px'});
 $('vq').addEventListener('pointerleave',()=>{vtip.hidden=true;const h=$('vqhov');if(h)h.setAttribute('visibility','hidden')});
 $('vq').addEventListener('click',e=>{if(!D)return;stop();setFrame(vqAt(e))});
