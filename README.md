@@ -28,13 +28,12 @@ its samples were picked.
 ## Protein (`protein/`)
 
 - **Views**: the sequence as a residue grid coloured by residue class (hydrophobic / charged / polar or
-  small; `*` = `<eos>`, `·` = `<pad>`) in three modes (evidence leader of N, model prediction x̂₀ faded by
-  its probability, settle time); a space-time map of the whole run (positions across, steps down) in the
-  same modes; and the ESMFold structure of the sequence the view shows, superposed on the final one
-  (3Dmol.js) and coloured by pLDDT, settle time or residue class. In the evidence-leader view that sequence
-  is the leading token of N where a position has votes and x̂₀ elsewhere, cut at the first `<eos>`/`<pad>`;
-  in the x̂₀ view it is x̂₀; in the settle-time view it is the final sample. Structures are folded at up to
-  65 steps (every step for T ≤ 64).
+  small; `*` = `<eos>`, `·` = `<pad>`) in two modes (evidence leader of N, settle time); a space-time map
+  of the whole run (positions across, steps down) in the same modes; and the ESMFold structure of the
+  sequence the view shows, superposed on the final one (3Dmol.js) and coloured by pLDDT, settle time or
+  residue class. In the evidence-leader view that sequence is the leading token of N where a position has
+  votes and x̂₀ elsewhere, cut at the first `<eos>`/`<pad>`; in the settle-time view it is the final
+  sample. Structures are folded at up to 65 steps (every step for T ≤ 64).
 - **One position in full** (click a cell, a column of the map or a residue): a bar chart of the current
   votes for all 22 tokens (the κ background votes lighter), the vote counts over the steps, a 22 × T heat
   map of the posterior m, and the vote history.

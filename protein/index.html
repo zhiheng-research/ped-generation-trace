@@ -69,7 +69,6 @@ input[type=range]::-moz-range-thumb{box-sizing:border-box;width:30px;height:18px
 .t.r{outline:1.5px dashed var(--ink);outline-offset:-1px}
 .t.tie{text-decoration:underline dashed;text-underline-offset:3px}
 .hist .tiel{color:var(--mute);font-size:12px;white-space:nowrap}
-.t.chg{text-decoration:underline 3px var(--deep);text-underline-offset:3px}
 .t.sel{outline:2.5px solid var(--deep);outline-offset:1px}
 .kfig{position:relative;margin-top:6px}
 .kfig canvas{position:absolute;left:44px;right:8px;top:6px;width:calc(100% - 52px);image-rendering:pixelated;image-rendering:crisp-edges;border-radius:2px}
@@ -154,7 +153,6 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
     <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="8" aria-pressed="false">T = 8</button><button data-t="16" aria-pressed="false">16</button><button data-t="32" aria-pressed="false">32</button><button data-t="64" aria-pressed="false">64</button><button data-t="128" aria-pressed="false">128</button><button data-t="256" aria-pressed="false">256</button><button data-t="512" aria-pressed="true">512</button></div>
     <div class="seg" id="modes" role="group" aria-label="View">
       <button data-m="ev" aria-pressed="true">Evidence leader (most votes in N)</button>
-      <button data-m="x0" aria-pressed="false">Model prediction x̂₀</button>
       <button data-m="ord" aria-pressed="false">Settle time</button>
     </div>
   </div>
@@ -244,7 +242,7 @@ function b64(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.lengt
 const P2=new Float32Array(256);for(let q=0;q<256;q++)P2[q]=(q/255)**2;
 function build(d){
   const K=d.meta.steps,L=d.meta.seq_len,F=K+2,kap=d.meta.kappa;
-  const mq=b64(d.m),x0=b64(d.x0);
+  const mq=b64(d.m);
   const lead=new Int16Array(F*L).fill(-1),nv=new Uint16Array(F*L),tie=new Uint8Array(F*L),ev=new Uint8Array(F*L);
   const sigM=Array.from({length:L},()=>new Map()),bgM=Array.from({length:L},()=>new Map()),perPos=Array.from({length:L},()=>[]);
   const reveals=new Array(F).fill(0),flips=new Array(F).fill(0),voted=new Array(F).fill(0),resets=new Array(F).fill(0),totV=new Array(F).fill(0),totBg=new Array(F).fill(0);
@@ -280,17 +278,17 @@ function build(d){
   totV[f]=totV[K];totBg[f]=totBg[K];
   const settle=new Int32Array(L);
   for(let i=0;i<L;i++){let s=K+1;while(s-1>=1&&lead[(s-1)*L+i]===d.x[i])s--;settle[i]=s}
-  const x0p=new Float32Array((K+1)*L),ent=new Array(F).fill(0);
-  for(let k=0;k<=K;k++){let e=0;for(let i=0;i<L;i++){const o=(k*L+i)*V;x0p[k*L+i]=P2[mq[o+x0[k*L+i]]];let h=0,z=0;for(let v=0;v<V;v++){const p=P2[mq[o+v]];z+=p;if(p>0)h-=p*Math.log(p)}e+=h/z+Math.log(z)}ent[k]=e/L}
+  const ent=new Array(F).fill(0);
+  for(let k=0;k<=K;k++){let e=0;for(let i=0;i<L;i++){const o=(k*L+i)*V;let h=0,z=0;for(let v=0;v<V;v++){const p=P2[mq[o+v]];z+=p;if(p>0)h-=p*Math.log(p)}e+=h/z+Math.log(z)}ent[k]=e/L}
   ent[K+1]=ent[K];
   let nDiff=0,nReset=0;
   for(let i=0;i<L;i++){let diff=false,rr=false;for(let ff=1;ff<=K;ff++){const t=lead[ff*L+i];if(t>=0&&t!==d.x[i])diff=true;if(ev[ff*L+i]===4)rr=true}nDiff+=diff?1:0;nReset+=rr?1:0}
   const stop=d.x.findIndex(t=>t>=20),len=stop<0?L:stop;
   const folds=d.folds.filter(o=>o.ptm!=null).sort((a,b)=>a.f-b.f),byF=new Map(d.folds.map(o=>[o.f,o]));
-  // structures of the evidence leader (leading token where a position has votes, x0 elsewhere, cut at the
-  // first <eos>/<pad>); `same` entries reuse x0's fold at that step
+  // structures of the evidence leader (leading token where a position has votes, the posterior's argmax
+  // elsewhere, cut at the first <eos>/<pad>); `same` entries reuse that argmax's fold at that step
   const foldsLead=(d.folds_lead||[]).map(o=>o.same?Object.assign({},byF.get(o.f)||{f:o.f,seq:''},{cut:o.cut,by:o.by,tok:o.tok}):o).sort((a,b)=>a.f-b.f);
-  return {d,K,L,F,kap,mq,x0,x0p,lead,nv,tie,ev,perPos,reveals,flips,voted,resets,totV,totBg,ent,settle,nDiff,nReset,finalChg,len,folds,foldsLead};
+  return {d,K,L,F,kap,mq,lead,nv,tie,ev,perPos,reveals,flips,voted,resets,totV,totBg,ent,settle,nDiff,nReset,finalChg,len,folds,foldsLead};
 }
 const pm=(k,i,v)=>P2[D.mq[(k*D.L+i)*V+v]];
 
@@ -308,17 +306,11 @@ function layoutSeq(force){
 }
 function render(){
   if(!D)return;
-  const {K,L,lead,tie,ev,settle,x0,x0p}=D,f=frame,base=f*L,k=Math.min(f,K);
+  const {K,L,lead,tie,ev,settle}=D,f=frame,base=f*L;
   if(mode==='ev'){
     for(let i=0;i<L;i++){const s=spans[i],t=lead[base+i],e=ev[base+i];
       s.textContent=ch(t);s.style.opacity='';s.style.background='';s.style.color='';
       s.className='t'+(t<0?' b':' k'+CLS[t])+(e===1?' n':'')+(e===3?' f':'')+(e===4?' r':'')+(tie[base+i]&&t>=0?' tie':'')+(i===sel?' sel':'')}
-  }else if(mode==='x0'){
-    const kp=f>0?Math.min(f-1,K):-1;
-    for(let i=0;i<L;i++){const s=spans[i],t=x0[k*L+i],p=x0p[k*L+i];
-      s.textContent=ch(t);s.style.opacity=(0.18+0.82*p).toFixed(2);s.style.background='';s.style.color='';
-      const chg=kp>=0&&f<=K&&x0[kp*L+i]!==t;
-      s.className='t k'+CLS[t]+(chg?' chg':'')+(i===sel?' sel':'')}
   }else{
     for(let i=0;i<L;i++){const s=spans[i],st=settle[i],t=D.d.x[i];
       s.textContent=ch(t);s.style.opacity='';
@@ -345,7 +337,7 @@ function render(){
 let kGeom=null;
 function drawKymo(){
   if(!D)return;
-  const {K,L,F,lead,settle,x0,x0p}=D,fig=$('kfig'),W=fig.clientWidth;if(!W)return;
+  const {K,L,F,lead,settle}=D,fig=$('kfig'),W=fig.clientWidth;if(!W)return;
   const R=Math.min(F,360),H=Math.max(150,Math.min(Math.round(F*5),360)),cv=$('kcv');
   fig.style.height=(H+30)+'px';cv.style.height=H+'px';cv.width=L;cv.height=R;
   const ctx=cv.getContext('2d'),img=ctx.createImageData(L,R),px=img.data;
@@ -357,8 +349,6 @@ function drawKymo(){
         const t=lead[f1*L+i];let chg=false;
         for(let f=Math.max(1,f0);f<=f1&&!chg;f++){const a=lead[(f-1)*L+i],b=lead[f*L+i];if(a>=0&&b>=0&&a!==b)chg=true}
         c=chg?C.ink:t<0?C.blank:t===EOS?C.mute:t===PAD?C.bg:C.cls[CLS[t]];
-      }else if(mode==='x0'){
-        const k=Math.min(f1,K),t=x0[k*L+i],p=x0p[k*L+i],b=t===EOS?C.mute:t===PAD?C.bg:C.cls[CLS[t]];c=mix(C.bg,b,0.15+0.85*p);
       }else{const s=settle[i];c=f1>=s?settleRGB(s):C.blank}
       const o=(r*L+i)*4;px[o]=c[0];px[o+1]=c[1];px[o+2]=c[2];px[o+3]=255;
     }
@@ -373,7 +363,6 @@ function drawKymo(){
   $('ksvg').innerHTML=o;kCursor();
   $('knote').textContent=({
     ev:'Each row is one step (top: step 0; the last row is final decoding), each column one position. Colour = class of the leading token: blue hydrophobic, orange charged, aqua polar or small; grey = no votes yet, page colour = <pad>, mid-grey = <eos>; black = the leading token changed at that step.',
-    x0:`Each row is one step, each column one position. Colour = class of the posterior's most likely token x̂₀, faded by its probability (page colour = <pad>, mid-grey = <eos>). At step 0 no position has a vote, so every position gets the same input and the network predicts the same distribution everywhere (it has no absolute positions): here ${tname(x0[0])} with probability ${x0p[0].toFixed(2)}.${D.kap===0?' MDM draws its first reveals from this distribution, so <pad> and <eos> land anywhere, also early in the sequence, and are never revised.':' PED\'s first votes come from it too, but later votes outweigh them.'}`,
     ord:'Each row is one step, each column one position. A position takes its colour from the step after which its token never changes (dark = early, light = late); grey = not yet settled.'})[mode]+' Click to jump to a position and step.';
 }
 function kCursor(){const c=$('kcur'),s=$('ksel');if(!c||!kGeom)return;const y=kGeom.Y(frame);c.setAttribute('y1',y);c.setAttribute('y2',y);
@@ -432,8 +421,7 @@ async function molInit(){
 function foldAt(f,list){let best=null;for(const o of list){if(o.f<=f)best=o;else break}return best}
 function foldFor(f){   // the structure of the sequence the current view shows at frame f
   if(mode==='ord')return D.folds.length?D.folds[D.folds.length-1]:null;
-  if(mode==='ev'&&D.foldsLead.length)return foldAt(f,D.foldsLead);
-  return foldAt(f,D.folds);
+  return foldAt(f,D.foldsLead.length?D.foldsLead:D.folds);
 }
 const curFold=()=>foldFor(frame);
 function molStyle(){
@@ -465,11 +453,11 @@ function molTexts(f){   // title and note of the structure panel at frame f (no 
   const stats=o=>`pTM ${o.ptm.toFixed(2)}, mean pLDDT ${o.plddt.toFixed(1)}, ${o.seq.length} residues`;
   let note='';
   if(mode==='ord')note=fin?`Final sample: ${stats(fin)}`+(f<=K?`; grey = not settled yet at step ${f}.`:'.'):'';
-  else if(!fd)note=mode==='ev'?'Evidence leader: no structure yet.':'x̂₀: no structure yet (shorter than 10 residues).';
+  else if(!fd)note='Evidence leader: no structure yet.';
   else if(fd.f===K+1)note=`Final sample: ${stats(fd)}.`;
   else{
-    const who=mode==='ev'&&D.foldsLead.length?'Evidence leader':'x̂₀';
-    const cut=mode==='ev'&&fd.by==='lead'&&fd.cut!=null&&fd.cut<D.L?`${tname(fd.tok)} leads at position ${fd.cut+1}`:'';
+    const who='Evidence leader';
+    const cut=fd.by==='lead'&&fd.cut!=null&&fd.cut<D.L?`${tname(fd.tok)} leads at position ${fd.cut+1}`:'';
     note=shown?`${who} at step ${fd.f}: ${stats(fd)}`+(cut?`; cut where ${cut}.`:'.')
       :`${who} at step ${fd.f}: no structure, the protein ends after ${fd.len} residues`+(cut?` (${cut}).`:'.');
   }
@@ -639,7 +627,6 @@ function legend(){
   const cls=CLSN.map((n,j)=>`<span><span class="k t k${j}">${'LKS'[j]}</span>${n}</span>`).join('');
   $('legend').innerHTML=({
     ev:cls+`<span><span class="k t k3">*</span>&lt;eos&gt;</span><span><span class="k t k4">·</span>&lt;pad&gt;</span><span><span class="k t b">&nbsp;</span>no votes yet</span><span><span class="k t k0 n">V</span>first vote this step</span><span><span class="k t f">A</span>leading token changed this step</span><span><span class="k t k0 r">I</span>cleared by reset this step</span><span><span class="k t k0 tie">L</span>tied vote counts</span>`,
-    x0:`<span>each position shows the argmax of the posterior m, faded by its probability</span>`+cls+`<span><span class="k t k0 chg">L</span>differs from the previous step's prediction</span>`,
     ord:`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span><span><span class="k t r">dec</span>decided only at final decoding</span>`})[mode];
 }
 function texts(){
@@ -691,8 +678,8 @@ $('prev').onclick=()=>{stop();setFrame(frame-1)};$('next').onclick=()=>{stop();s
 $('play').onclick=()=>play();
 $('chart').addEventListener('click',e=>{if(!chartX||!D)return;const r=$('chart').getBoundingClientRect();stop();setFrame(Math.round((e.clientX-r.left-34)/(r.width-42)*(D.F-1)))});
 const ktip=document.createElement('div');ktip.className='ptip';ktip.hidden=true;$('kfig').appendChild(ktip);
-$('ksvg').addEventListener('pointermove',e=>{if(!D)return;const a=kAt(e);if(!a){ktip.hidden=true;return}const {i,f}=a,t=D.lead[f*D.L+i],k=Math.min(f,D.K);
-  const val=mode==='ev'?`leader ${esc(tname(t))}${t>=0?` (${D.nv[f*D.L+i]} ${D.nv[f*D.L+i]===1?'vote':'votes'})`:''}`:mode==='x0'?`x̂₀ ${esc(tname(D.x0[k*D.L+i]))}, m ${D.x0p[k*D.L+i].toFixed(2)}`:`final ${esc(tname(D.d.x[i]))}, settles at ${D.settle[i]>D.K?'decode':'step '+D.settle[i]}`;
+$('ksvg').addEventListener('pointermove',e=>{if(!D)return;const a=kAt(e);if(!a){ktip.hidden=true;return}const {i,f}=a,t=D.lead[f*D.L+i];
+  const val=mode==='ev'?`leader ${esc(tname(t))}${t>=0?` (${D.nv[f*D.L+i]} ${D.nv[f*D.L+i]===1?'vote':'votes'})`:''}`:`final ${esc(tname(D.d.x[i]))}, settles at ${D.settle[i]>D.K?'decode':'step '+D.settle[i]}`;
   ktip.innerHTML=`<b>Position ${i+1}</b>, ${f>D.K?'final decoding':'step '+f}: ${val}`;ktip.hidden=false;
   const r=$('kfig').getBoundingClientRect();ktip.style.left=Math.max(4,Math.min(e.clientX-r.left+12,r.width-ktip.offsetWidth-8))+'px';ktip.style.top=(e.clientY-r.top+14)+'px'});
 $('ksvg').addEventListener('pointerleave',()=>{ktip.hidden=true});
