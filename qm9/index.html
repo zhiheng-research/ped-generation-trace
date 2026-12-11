@@ -117,7 +117,8 @@ details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
 code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{color:var(--mute);font-size:13px;margin:6px 0 0}
 .sw{display:inline-block;width:14px;height:12px;border-radius:2px;vertical-align:middle;margin-right:5px}
-@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .strip{position:static}}   /* merged with the view buttons, the bar is too tall to keep stuck to the top of a narrow screen */
 @media(max-width:600px){.seg button{padding:0 10px;font-size:13px}.box{padding:10px}.t{font-size:13px;height:30px}}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
 .crumbs{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;font-size:14px;margin:0 0 16px}
@@ -149,17 +150,14 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
   <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/" aria-current="page">Small molecule</a><a href="../owt/">Web text</a><a href="../lm1b/">News</a></nav>
   <h1>How one QM9 molecule is generated, step by step</h1>
   <p class="find" id="find">Loading the sampling trace…</p>
-  <div class="bar">
-    <div class="seg" id="traces" role="group" aria-label="Sampler"></div>
-    <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="8" aria-pressed="false">T = 8</button><button data-t="16" aria-pressed="false">16</button><button data-t="32" aria-pressed="false">32</button><button data-t="64" aria-pressed="false">64</button><button data-t="128" aria-pressed="false">128</button><button data-t="256" aria-pressed="true">256</button></div>
-    <div class="seg" id="modes" role="group" aria-label="View">
-      <button data-m="ev" aria-pressed="true">Evidence leader (most votes in N)</button>
-      <button data-m="ord" aria-pressed="false">Settle time</button>
-    </div>
-  </div>
-  <div class="legend" id="legend"></div>
 </header>
 <div class="strip" id="strip">
+  <div class="seg" id="traces" role="group" aria-label="Sampler"></div>
+  <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="8" aria-pressed="false">T = 8</button><button data-t="16" aria-pressed="false">16</button><button data-t="32" aria-pressed="false">32</button><button data-t="64" aria-pressed="false">64</button><button data-t="128" aria-pressed="false">128</button><button data-t="256" aria-pressed="true">256</button></div>
+  <div class="seg" id="modes" role="group" aria-label="View">
+    <button data-m="ev" aria-pressed="true">Evidence leader (most votes in N)</button>
+    <button data-m="ord" aria-pressed="false">Settle time</button>
+  </div>
   <div class="ctl">
     <button id="first" aria-label="Back to the start">⏮</button>
     <button id="prev" aria-label="Previous step">‹</button>
@@ -175,6 +173,7 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
   <div class="col">
     <section class="box">
       <h2>The token string</h2>
+      <div class="legend" id="legend"></div>
       <div class="seq" id="seq" aria-live="off"></div>
       <p class="note">One cell per position of the 32-token window, numbered from 1. <code>bos</code> and <code>eos</code> mark the start and end of a molecule, <code>·</code> is <code>&lt;pad&gt;</code>. The cells always show all 32 tokens; when a row is turned into the SMILES string RDKit reads (shown under the molecule, at every step), <code>bos</code>, <code>eos</code> and <code>·</code> are left out wherever they appear and the remaining tokens are joined in order. Click a cell to follow that position. Keyboard: space to play or pause, ← → to step.</p>
     </section>
