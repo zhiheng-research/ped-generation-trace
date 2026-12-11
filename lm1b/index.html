@@ -38,7 +38,6 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--deep);outline-o
 .t.r{outline:1.5px dashed var(--ink);outline-offset:-1px}
 .t.tie{text-decoration:underline dashed;text-underline-offset:3px}
 .hist .tiel{color:var(--mute);font-size:12px;white-space:nowrap}
-.t.chg{text-decoration:underline 3px var(--deep);text-underline-offset:3px}
 .t.sel{outline:2px solid var(--deep);outline-offset:1px}
 .side{display:flex;flex-direction:column;gap:16px}
 .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -128,7 +127,6 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
     <div class="seg" id="Ts" role="group" aria-label="Number of steps T"><button data-t="8" aria-pressed="false">T = 8</button><button data-t="16" aria-pressed="false">16</button><button data-t="32" aria-pressed="false">32</button><button data-t="64" aria-pressed="false">64</button><button data-t="128" aria-pressed="false">128</button><button data-t="256" aria-pressed="false">256</button><button data-t="512" aria-pressed="true">512</button><button data-t="1024" aria-pressed="false">1024</button></div>
     <div class="seg" id="modes" role="group" aria-label="View">
       <button id="m-ev" data-m="ev" aria-pressed="true">Evidence leader (most votes in N)</button>
-      <button id="m-x0" data-m="x0" aria-pressed="false">Model prediction x̂₀</button>
       <button id="m-ord" data-m="ord" aria-pressed="false">Settle time</button>
     </div>
   </div>
@@ -182,7 +180,6 @@ const TX={
   stats:['Positions with votes','Revealed this step','Leader changes this step','Leader changes so far','Mean posterior entropy','Mean votes per position'],
   perBar:b=>`${b} steps per bar`,decTick:'decode',
   legend:{ev:`<span><span class="k t b">&nbsp;&nbsp;</span>no votes yet</span><span><span class="k t n">new</span>first vote this step</span><span><span class="k t f">flip</span>leading token changed this step</span><span><span class="k t r">reset</span>cleared by reset this step</span><span><span class="k t tie">tie</span>tied vote counts</span>`,
-    x0:`<span>each position shows the argmax of the posterior m, shaded by its probability</span><span><span class="k t chg">chg</span>differs from the previous step's prediction</span>`,
     ord:`<span>colour = the step from which the position's final token no longer changes: <span class="ramp"></span> early → late</span><span><span class="k t r">dec</span>decided only at final decoding</span>`},
   d_title:(i,t)=>`Position ${i}: final ${t}`,
   d_settle:s=>`Unchanged from step ${s} on`,d_noVoteEnd:'No votes until the last step; appears only at final decoding',d_decOnly:'Decided only at final decoding (differs from the leader of N_K)',d_decTie:(s,n,inn)=>`Decided only at final decoding: the votes ended tied (${s}, ${n} ${n===1?'vote':'votes'} each), and the final token ${inn?'was drawn from m(N_K)':'drawn from m(N_K) is not among them'}`,d_tieEnd:(s,n)=>` (votes tied at the end: ${s}, ${n} ${n===1?'vote':'votes'} each)`,
@@ -308,23 +305,13 @@ function noDetail(){$('detail').innerHTML=`<h2>${esc(tr().none_h)}</h2><p class=
 
 function tokStr(t){return t<0?'':D.d.vocab[t]}
 function render(){
-  const {d,K,L,lead,tie,ev,settle,post}=D,f=frame,base=f*L,x=d.x;
+  const {d,K,L,lead,tie,ev,settle}=D,f=frame,base=f*L,x=d.x;
   if(mode==='ev'){
     const disp=joint(lead.subarray(base,base+L));
     for(let i=0;i<L;i++){
       const s=spans[i],t=lead[base+i],e=ev[base+i];
       s.textContent=vis(t>=0?disp[i]:D.fdisp[i]);s.style.opacity='';s.style.background='';s.style.color='';
       s.className='t'+(t<0?' b':'')+(e===1?' n':'')+(e===3?' f':'')+(e===4?' r':'')+(tie[base+i]&&t>=0?' tie':'')+(isSp(t>=0?t:x[i])?' sp':'')+(i===sel?' sel':'');
-    }
-  }else if(mode==='x0'){
-    const k=Math.min(f,K),P=post(k),Pp=f>0?post(Math.min(f-1,K)):null,k3=D.k3;
-    const ids=new Int32Array(L);for(let i=0;i<L;i++)ids[i]=P.top_tok[i*k3];
-    const disp=joint(ids);
-    for(let i=0;i<L;i++){
-      const s=spans[i],t=ids[i],p=P.top_p[i*k3];
-      s.textContent=vis(disp[i]);s.style.opacity=(0.18+0.82*p).toFixed(2);s.style.background='';s.style.color='';
-      const chg=Pp&&f<=K&&Pp.top_tok[i*k3]!==t;
-      s.className='t'+(chg?' chg':'')+(isSp(t)?' sp':'')+(i===sel?' sel':'');
     }
   }else{
     for(let i=0;i<L;i++){

@@ -105,9 +105,8 @@ sanitizes it.
 
 ## OWT (`owt/`)
 
-- **Three views of the same sample**, scrubbable step by step:
+- **Two views of the same sample**, scrubbable step by step:
   - the evidence leader at each position (the token with the most votes in the count vector N);
-  - the model's prediction x̂₀ (argmax of the posterior m), shaded by its probability;
   - the settle time: the step after which each final token never changes.
 - **Per-position detail**: click any token to see its vote counts and its posterior
   probabilities over the steps, plus the full vote history.
