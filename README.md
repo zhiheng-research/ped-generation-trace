@@ -76,8 +76,8 @@ sanitizes it.
   under it. Atoms and bonds link to the token positions that write them (click either). A string that
   parses but fails sanitizing (valence, aromaticity) is still drawn, with the atoms RDKit names marked; a
   string that does not parse gets RDKit's message, and the token it points at is underlined. A strip
-  gives, at every step, whether the evidence-leader string is a valid molecule, parses but fails RDKit's
-  checks, or does not parse.
+  gives, at every step, whether the string of the current view (the evidence leader, or x̂₀; the evidence
+  leader in the settle-time view) is a valid molecule, parses but fails RDKit's checks, or does not parse.
 - **One position in full**: the protein page's bar chart of the current votes (κ background lighter), vote
   counts over the steps and heat map of m, over the tokens that get model votes or m ≥ 0.02 at that
   position at some step; in the bar chart a last bar, “rest”, adds up the votes of the other ids (κ

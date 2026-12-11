@@ -199,8 +199,8 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
       <div class="legend" id="mollegend" style="margin-top:6px"></div>
       <p class="note" id="molnote"></p>
       <div class="plg" id="vqleg"></div>
-      <div class="vq" id="vqfig"><svg id="vq" role="img" aria-label="Whether the evidence-leader string is a valid molecule, step by step"></svg></div>
-      <p class="note">The strip follows the evidence-leader string (the leading token of N wherever a position has votes, x̂₀ at the others) over the steps, in whichever view: at each step it is a valid molecule, parses but fails RDKit's checks, or does not parse. Hover the strip for the string, click it to jump to a step.</p>
+      <div class="vq" id="vqfig"><svg id="vq" role="img" aria-label="Whether the string of the current view is a valid molecule, step by step"></svg></div>
+      <p class="note" id="vqnote"></p>
     </section>
     <section class="detail" id="detail"></section>
   </div>
@@ -525,19 +525,22 @@ function molLegend(){
   $('mollegend').innerHTML=[['N','var(--eN)'],['O','var(--eO)'],['F','var(--eF)']].map(([a,c])=>`<span><b style="color:${c};font-family:Inter,sans-serif">${a}</b>&nbsp;${({N:'nitrogen',O:'oxygen',F:'fluorine'})[a]}</span>`).join('')+'<span>carbon: unlabelled corners</span>'+sel_;
 }
 
-// ---------------------------------------------------------------- validity strip of the evidence leader over the steps
+// ---------------------------------------------------------------- validity strip of the current view's string over the steps (Settle time: the evidence leader)
 let vqG=null;
 function drawVQ(){
   const s=$('vq'),W=s.clientWidth,H=s.clientHeight;if(!W||!D)return;
   const {F,K}=D,ml=8,mr=8,rh=14,r0=6,w=(W-ml-mr)/F;
   const X=f=>ml+w*(f+0.5);vqG={ml,w,F};
-  const M=D.d.mols,arr=D.d.mlead,col=st=>st==='ok'?'var(--deep)':st==='chem'?'var(--mute)':'var(--blank)';
+  const M=D.d.mols,arr=mode==='x0'?D.d.mx0:D.d.mlead,col=st=>st==='ok'?'var(--deep)':st==='chem'?'var(--mute)':'var(--blank)';
   let o='';
   for(let a=0;a<F;){let b=a;while(b+1<F&&M[arr[b+1]].st===M[arr[a]].st)b++;
     o+=`<rect x="${(ml+w*a).toFixed(1)}" y="${r0}" width="${Math.max(1,w*(b-a+1)-(w>3?1:0)).toFixed(1)}" height="${rh}" fill="${col(M[arr[a]].st)}"/>`;a=b+1}
   o+=[0,Math.round(K/2),K+1].map(f=>`<text x="${f===0?ml:X(f)}" y="${H-4}" text-anchor="${f===0?'start':f===K+1?'end':'middle'}">${f===K+1?'decode':f}</text>`).join('');
   o+=`<line id="vqcur" y1="${r0-3}" y2="${r0+rh+3}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line id="vqhov" y1="${r0-3}" y2="${r0+rh+3}" stroke="var(--mute)" visibility="hidden"/>`;
   s.innerHTML=o;vqCursor();
+  $('vqnote').textContent=(mode==='x0'?'The strip follows the string of x̂₀ (the posterior\'s most likely token at every position)'
+    :'The strip follows the evidence-leader string (the leading token of N wherever a position has votes, x̂₀ at the others)')
+    +' over the steps: at each step it is a valid molecule, parses but fails RDKit\'s checks, or does not parse. Hover the strip for the string, click it to jump to a step.';
   $('vqleg').innerHTML=`<span><i class="box" style="background:var(--deep)"></i>valid molecule</span><span><i class="box" style="background:var(--mute)"></i>parses, but RDKit rejects it (valence, aromaticity)</span><span><i class="box" style="background:var(--blank)"></i>does not parse, or empty</span>`;
 }
 function vqCursor(){const c=$('vqcur');if(c&&vqG){const x=vqG.ml+vqG.w*(frame+0.5);c.setAttribute('x1',x);c.setAttribute('x2',x)}}
@@ -735,8 +738,8 @@ $('chart').addEventListener('click',e=>{if(!chartX||!D)return;const r=$('chart')
 const vtip=document.createElement('div');vtip.className='ptip';vtip.hidden=true;$('vqfig').appendChild(vtip);
 const stTxt=m=>m.st==='ok'?'valid molecule':m.st==='chem'?'parses, but RDKit rejects it':m.st==='syn'?'does not parse':'empty';
 $('vq').addEventListener('pointermove',e=>{if(!D||!vqG)return;const f=vqAt(e),h=$('vqhov'),x=vqG.ml+vqG.w*(f+0.5);h.setAttribute('x1',x);h.setAttribute('x2',x);h.setAttribute('visibility','visible');
-  const b=D.d.mols[D.d.mlead[f]];
-  vtip.innerHTML=`<b>${f>D.K?'Final decoding':'Step '+f}</b><br>leader: <code>${esc(b.s||'(empty)')}</code> ${stTxt(b)}`;vtip.hidden=false;
+  const x0v=mode==='x0',b=D.d.mols[(x0v?D.d.mx0:D.d.mlead)[f]];
+  vtip.innerHTML=`<b>${f>D.K?'Final decoding':'Step '+f}</b><br>${x0v?'x̂₀':'leader'}: <code>${esc(b.s||'(empty)')}</code> ${stTxt(b)}`;vtip.hidden=false;
   const r=$('vqfig').getBoundingClientRect();vtip.style.left=Math.max(4,Math.min(e.clientX-r.left+12,r.width-vtip.offsetWidth-8))+'px';vtip.style.top=(e.clientY-r.top+14)+'px'});
 $('vq').addEventListener('pointerleave',()=>{vtip.hidden=true;const h=$('vqhov');if(h)h.setAttribute('visibility','hidden')});
 $('vq').addEventListener('click',e=>{if(!D)return;stop();setFrame(vqAt(e))});
