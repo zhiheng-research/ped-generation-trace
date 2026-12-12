@@ -128,7 +128,7 @@ function catmull(P,n){   // centripetal-ish Catmull-Rom through the C-alpha posi
 }
 function protein(P){
   const el=$('th-protein');
-  if(!el.firstChild)el.innerHTML=`<div class="pic"></div><div class="cap">ESMFold structure, coloured by pLDDT · pTM ${P.ptm.toFixed(2)}</div>`;
+  if(!el.firstChild)el.innerHTML=`<div class="pic"></div><div class="cap">ESMFold structure, coloured by pLDDT</div>`;
   const pic=el.firstChild,W=pic.clientWidth,H=pic.clientHeight;if(!W)return;
   const pts=catmull(P.xyz,4);
   const xs=pts.map(r=>r[0]),ys=pts.map(r=>r[1]),zs=pts.map(r=>r[2]);
@@ -155,7 +155,7 @@ function atomLabel(a,deg){
 }
 function molecule(Q){
   const el=$('th-qm9');
-  if(!el.firstChild)el.innerHTML=`<div class="pic"></div><div class="cap"><code>${esc(Q.smiles)}</code> · QED ${Q.qed.toFixed(2)}</div>`;
+  if(!el.firstChild)el.innerHTML=`<div class="pic"></div><div class="cap"><code>${esc(Q.smiles)}</code></div>`;
   const pic=el.firstChild,W=pic.clientWidth,H=pic.clientHeight;if(!W)return;
   const ELC={N:'var(--eN)',O:'var(--eO)',F:'var(--eF)'},deg=Q.a.map(()=>0);Q.b.forEach(([i,j])=>{deg[i]++;deg[j]++});
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const a of Q.a){x0=Math.min(x0,a[0]);x1=Math.max(x1,a[0]);y0=Math.min(y0,a[1]);y1=Math.max(y1,a[1])}
