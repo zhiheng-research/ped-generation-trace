@@ -118,7 +118,7 @@ details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
 code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{color:var(--mute);font-size:13px;margin:6px 0 0}
 .sw{display:inline-block;width:14px;height:12px;border-radius:2px;vertical-align:middle;margin-right:5px}
-@media(min-width:1001px){.grid>.col:first-child{position:sticky;top:calc(var(--strip-h,0px) + 12px);max-height:calc(100vh - var(--strip-h,0px) - 24px);overflow:auto}}   /* as on the LM1B page: the left column holds still, the molecule and the position panel scroll past it */
+@media(min-width:1001px){.grid>.col:first-child{position:sticky;top:min(calc(var(--strip-h,0px) + 12px),calc(100vh - var(--col-h,0px) - 12px))}}   /* as on the LM1B page, the left column holds still while the molecule and the position panel scroll past it; taller than the window, it first scrolls with the page and holds once its foot is in view, so none of it is out of reach */
 @media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .strip{position:static}}   /* merged with the view buttons, the bar is too tall to keep stuck to the top of a narrow screen */
 @media(max-width:600px){.seg button{padding:0 10px;font-size:13px}.box{padding:10px}.t{font-size:13px;height:30px}}
@@ -172,7 +172,7 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
   <div class="slide"><input type="range" id="slider" min="0" max="1" value="0" aria-label="Step"></div>
 </div>
 <main class="band grid" style="padding-top:20px">
-  <div class="col">
+  <div class="col" id="lcol">
     <section class="box">
       <h2>The token string</h2>
       <div class="legend" id="legend"></div>
@@ -749,6 +749,7 @@ document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;i
 new ResizeObserver(()=>{if(D){drawChart();drawVQ()}}).observe($('fig'));
 new ResizeObserver(()=>{if(D){drawKymo();layoutSeq(false)}}).observe($('seq'));
 new ResizeObserver(()=>document.documentElement.style.setProperty('--strip-h',$('strip').offsetHeight+'px')).observe($('strip'));
+new ResizeObserver(()=>document.documentElement.style.setProperty('--col-h',$('lcol').offsetHeight+'px')).observe($('lcol'));
 new ResizeObserver(()=>{if(pdraw)pdraw()}).observe($('detail'));
 new ResizeObserver(()=>{if(D){drawMol();drawVQ()}}).observe($('mol'));
 new ResizeObserver(()=>{if(D)reserveMol()}).observe($('molnote').parentNode);
