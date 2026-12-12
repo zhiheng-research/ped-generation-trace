@@ -119,7 +119,6 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
   <nav class="crumbs" aria-label="Trace pages"><a class="home" href="../">← PED generation traces</a><a href="../protein/">Protein</a><a href="../qm9/">Small molecule</a><a href="../owt/" aria-current="page">Web text</a><a href="../lm1b/">News</a></nav>
   <h1>How one OWT sample is generated, step by step</h1>
   <p class="find" id="find">Loading the sampling trace…</p>
-  <p class="sub" id="meta"></p>
 </header>
 <div class="strip" id="strip">
   <div class="seg" id="traces" role="group" aria-label="Sampler"></div>
@@ -160,13 +159,9 @@ const TRACES=[
   {k:'ped_k1e-6_reset0.04',label:'PED κ = 1e-6 + reset σ = 0.04',T:[8,16,32,64,128,256,512]},
   {k:'ped_k1e-6',label:'PED κ = 1e-6',T:[8,16,32,64,128,256,512]},
   {k:'mdlm',label:'MDM',T:[64,512]}];
-const nDocs=D=>{const x=D.d.x;let n=1;for(let i=1;i<x.length-1;i++)if(x[i]===50256)n++;return n};   // documents in the sample (EOS between them)
 const TX={
   play:'Play',pause:'Pause',
   none_h:'No position selected',none_p:'Click a token on the left.',sep:', ',
-  meta:(D,m,L)=>`${D.label} (${m.ckpt}), κ=${m.kappa>0&&m.kappa<1e-3?m.kappa.toExponential().replace(/\.?0*e/,'e').replace('e-','e-'):m.kappa}, τ grid T=${m.steps}, top-p ${Number(m.top_p).toFixed(1)}${m.corrector?`, corrector ${m.corrector}`:''}, L=${L}, Λ_max=${m.lam_max.toFixed(2)}. `+(m.selection
-    ?`Picked for readability, not at random: from ${m.selection.pool} samples drawn on GPU, the lowest-perplexity ones (GPT-2 Large, among those with unigram entropy ≥ ${m.selection.ent_min.toFixed(1)})${m.selection.judge_model?` and the ones an LLM judge (${m.selection.judge_model.split('/').pop()}) rated most coherent`:''} were read and this one was chosen ${nDocs(D)===1?'as a single coherent document':`as the most readable, though it spans ${nDocs(D)} documents`}. Its perplexity is ${m.selection.ppl.toFixed(1)}`+(m.selection.rank_by_ppl?` (${ord(m.selection.rank_by_ppl)} lowest`+(m.selection.pool_ppl_median?`; median of the ${m.selection.pool}: ${m.selection.pool_ppl_median.toFixed(1)}`:'')+')':'')+`, entropy ${m.selection.entropy.toFixed(2)}. Not one of the evaluation samples.`
-    :`A single random sample (seed ${m.seed}, drawn on ${m.device}), not one of the evaluation samples.`),
   find_none:L=>`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`,
   find:(L,n,pct,nr,all,late,fc)=>`${n} of the ${L} positions (${pct}) showed a token other than their final one at some point`+(nr?(nr===L?', and every position was cleared by reset at least once':`, and ${nr} positions were cleared by reset at least once`):'')+`. ${late} of the ${all} changes of leading token come in the last quarter of the steps, and final decoding changes ${fc} more.`,
   step:(f,K)=>`Step ${f} / ${K}`,decode:'Final decoding',sub0:'Λ = 0: no position has a vote yet',
@@ -184,7 +179,6 @@ const TX={
   other:n=>`${n} others`,tip_step:(f,l)=>`<b>Step ${f}</b>, Λ = ${l}`,tip_v:(name,n)=>`${name}: ${n} ${n===1?'vote':'votes'}`,tip_m:(p,k3)=>`, m ${p==null?`not in top ${k3}`:p}`,
   loadT:(lab,n,tot)=>`Loading the ${lab} trace: ${n}${tot} MB`,failed:lab=>`Could not load the ${lab} trace.`,labT:(lab,T)=>`${lab}, T=${T}`};
 const tr=()=>TX;
-const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
 const fileOf=(j,T)=>`${TRACES[j].k}_T${T}_topp0.9_s0.json`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -263,8 +257,7 @@ function setup(){
   render();drawChart();
 }
 function texts(){
-  const {d,L}=D,m=d.meta,pct=x=>(100*x/L).toFixed(1)+'%';
-  $('meta').textContent=tr().meta(D,m,L);
+  const {L}=D,pct=x=>(100*x/L).toFixed(1)+'%';
   const late=D.flips.slice(Math.floor(0.75*D.K)+1,D.K+1).reduce((a,b)=>a+b,0),allF=D.flips.slice(1,D.K+1).reduce((a,b)=>a+b,0);
   $('find').textContent=D.nDiff===0?tr().find_none(L):tr().find(L,D.nDiff,pct(D.nDiff),D.nReset,allF,late,D.finalChg);
 }
