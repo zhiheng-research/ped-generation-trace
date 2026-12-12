@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PED generation traces</title>
 <meta name="description" content="Step-by-step replays of how Poisson Evidence Diffusion (PED) generates proteins, molecules and text, next to masked diffusion.">
+<script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('pre');setTimeout(()=>document.documentElement.classList.remove('pre'),4000)}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&display=swap">
 <style>
 /* VOICE the title page of a set of interactive figures: quiet, centred, set like a book
-   IDEA four plates, each a picture of its own final sample, drawn from the traces the page replays
+   IDEA four plates, each a picture of its own final sample, drawn from the traces the page replays;
+        each plate replays its sample in miniature (settle order from the trace) when it comes into view,
+        and "step by step" in the title is itself written letter by letter, with one letter corrected
    COLOUR warm paper and ink, hairline rules; pLDDT in AlphaFold bands; text previews shaded by settle time
    TYPE Newsreader throughout, letter-spaced capitals for labels */
 :root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#121110);--ink:light-dark(#1c1b18,#ebe7de);--mute:light-dark(#6f6a61,#a39e94);--rule:light-dark(#d8d3c7,#38352f);--panel:light-dark(#f3f0e8,#1a1917);--deep:light-dark(#0f5132,#b8f5d0);
@@ -39,10 +42,23 @@ h2::before,h2::after{content:"";flex:1;border-top:1px solid var(--rule)}
 .thumb{height:250px;background:var(--panel);border:1px solid var(--rule);display:flex;flex-direction:column;overflow:hidden;transition:border-color .2s}
 .plate:hover .thumb{border-color:var(--mute)}
 .pic{position:relative;flex:1}
-.pic svg{position:absolute;inset:0;width:100%;height:100%}
+.pic svg,.pic canvas{position:absolute;inset:0;width:100%;height:100%}
 .cap{padding:0 16px 12px;font:italic 400 13.5px/1.35 var(--serif);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cap code{font:500 12px var(--mono);font-style:normal;color:var(--ink)}
 .txt{position:absolute;inset:18px 20px 2px;font:400 14.5px/1.65 var(--serif);white-space:pre-wrap;overflow:hidden;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+/* replay: a word not yet voted for is a blank bar; one that leads but is later replaced is red */
+.txt .w{border-radius:2px;transition:color .4s ease,background-color .4s ease}
+.txt .w.ph{color:transparent!important;background:color-mix(in oklab,var(--ink) 7%,var(--panel))}
+.txt .w.tn{color:color-mix(in oklab,var(--eO) 72%,var(--panel))!important}
+.txt.now .w{transition:none}
+/* title: blanks filled in, one letter first wrong */
+.pre #sbs{color:transparent}
+#sbs .lt{display:inline-block;position:relative;transition:color .55s ease,filter .55s ease,opacity .55s ease}
+#sbs .lt::after{content:"";position:absolute;left:.1em;right:.02em;bottom:.04em;border-bottom:1.5px solid var(--rule);opacity:0;transition:opacity .4s}
+#sbs .lt.m{color:transparent;filter:blur(5px)}
+#sbs .lt.m::after{opacity:1}
+#sbs .lt.tn{color:var(--mute)}
+#sbs .lt.out{opacity:0;filter:blur(4px);transition-duration:.22s}
 .body{padding-top:20px}
 .body .caps{margin:0 0 8px;font-size:12px;letter-spacing:.18em}
 .body h3{font:400 27px/1.2 var(--serif);margin:0;text-decoration:underline transparent;text-decoration-thickness:1px;text-underline-offset:6px;transition:text-decoration-color .2s}
@@ -59,13 +75,13 @@ footer .src a:hover{color:var(--ink);border-color:var(--ink)}
   .plates{grid-template-columns:1fr}
   .thumb{height:210px}
 }
-@media (prefers-reduced-motion:reduce){.thumb,.body h3{transition:none}}
+@media (prefers-reduced-motion:reduce){.thumb,.body h3,.txt .w{transition:none}}
 </style>
 </head>
 <body>
 <header class="wrap">
   <p class="caps">Poisson Evidence Diffusion</p>
-  <h1>How PED generates,<br><em>step by step</em></h1>
+  <h1 aria-label="How PED generates, step by step">How PED generates,<br><em id="sbs">step by step</em></h1>
   <hr class="rule">
   <p class="lead">Single samples replayed one sampling step at a time, for PED with a reset corrector, PED, and MDM (masked diffusion), on proteins, molecules and text.</p>
 </header>
@@ -112,11 +128,53 @@ footer .src a:hover{color:var(--ink);border-color:var(--ink)}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STILL=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HOVER=matchMedia('(hover: hover) and (pointer: fine)').matches;
+const clamp=v=>v<0?0:v>1?1:v,easeOut=u=>1-(1-u)**3;
 let COVER=null;
 
-// ------------------------------------------------------------------ plate pictures
+// ------------------------------------------------------------------ one animation loop for everything
+const jobs=new Set();let raf=0;
+function run(fn){jobs.add(fn);if(!raf)raf=requestAnimationFrame(loop)}
+function loop(now){raf=0;for(const fn of [...jobs])if(fn(now)===false)jobs.delete(fn);if(jobs.size)raf=requestAnimationFrame(loop)}
+
+// ------------------------------------------------------------------ title: "step by step" written in, one letter first wrong
+function title(){
+  const em=$('sbs');
+  if(STILL||!em){document.documentElement.classList.remove('pre');return}
+  const word=em.textContent;
+  em.innerHTML=word.split(' ').map(w=>`<span>${[...w].map(c=>`<span class="lt m" aria-hidden="true">${esc(c)}</span>`).join('')}</span>`).join(' ');
+  document.documentElement.classList.remove('pre');
+  const L=[...em.querySelectorAll('.lt')];          // s t e p b y s t e p
+  const order=[6,1,9,4,0,7,3,5,8],FIX=2;            // FIX: the first "e" is written as "o" first, then corrected
+  const go=()=>{
+    order.forEach((ix,n)=>setTimeout(()=>L[ix].classList.remove('m'),120+n*140));
+    setTimeout(()=>{L[FIX].textContent='o';L[FIX].className='lt tn'},300);
+    setTimeout(()=>L[FIX].classList.add('out'),1750);
+    setTimeout(()=>{L[FIX].textContent='e';L[FIX].className='lt'},1980);
+    setTimeout(()=>{em.textContent=word},2900);
+  };
+  Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,900))]).then(()=>setTimeout(go,200));
+}
+title();
+
+// ------------------------------------------------------------------ colours for the canvas (CSS colours mixed in OKLab, as color-mix does)
+const lin=c=>(c/=255)<=0.04045?c/12.92:((c+0.055)/1.055)**2.4;
+function gamma(c){return 255*(c<=0.0031308?12.92*c:1.055*c**(1/2.4)-0.055)}
+function toLab(rgb){const [r,g,b]=rgb.map(lin);
+  const l=Math.cbrt(0.4122214708*r+0.5363325363*g+0.0514459929*b),m=Math.cbrt(0.2119034982*r+0.6806995451*g+0.1073969566*b),s=Math.cbrt(0.0883024619*r+0.2817188376*g+0.6299787005*b);
+  return [0.2104542553*l+0.7936177850*m-0.0040720468*s,1.9779984951*l-2.4285922050*m+0.4505937099*s,0.0259040371*l+0.7827717662*m-0.8086757660*s]}
+function fromLab([L,a,b]){const l=(L+0.3963377774*a+0.2158037573*b)**3,m=(L-0.1055613458*a-0.0638541728*b)**3,s=(L-0.0894841775*a-1.2914855480*b)**3;
+  const v=[4.0767416621*l-3.3077115913*m+0.2309699292*s,-1.2684380046*l+2.6097574011*m-0.3413193965*s,-0.0041960863*l-0.7034186147*m+1.7076147010*s];
+  return `rgb(${v.map(x=>Math.round(Math.max(0,Math.min(255,gamma(Math.max(0,x)))))).join(',')})`}
+const mix=(A,B,t)=>A.map((v,i)=>v*t+B[i]*(1-t));
+function rgbOf(css,host){const i=document.createElement('i');i.style.color=css;host.appendChild(i);const c=getComputedStyle(i).color;i.remove();
+  const v=(c.match(/[-\d.e]+/g)||[0,0,0]).map(Number).slice(0,3);return c.startsWith('color(')?v.map(x=>x*255):v}
+
+// ------------------------------------------------------------------ protein: the final structure turns slowly; residues take their
+// pLDDT colour in the order they settled during sampling (grey = not yet settled)
 const AF=[[90,'var(--af0)'],[70,'#65CBF3'],[50,'#FFDB13'],[-1,'#FF7D45']];
-const afc=v=>AF.find(([t])=>v>t)[1];
+const afi=v=>AF.findIndex(([t])=>v>t);
 function catmull(P,n){   // centripetal-ish Catmull-Rom through the C-alpha positions, n points per segment
   const out=[],k=P.length;
   for(let j=0;j+1<k;j++){
@@ -126,25 +184,58 @@ function catmull(P,n){   // centripetal-ish Catmull-Rom through the C-alpha posi
   }
   out.push(P[k-1].concat([k-1]));return out;
 }
+const PR={th:0,k:-1,vis:false,spinning:false};
+function proteinColours(){
+  const host=$('th-protein');if(!host||!PR.pts)return;
+  PR.panel=toLab(rgbOf('var(--panel)',host));PR.panelCss=fromLab(PR.panel);
+  PR.grey=toLab(rgbOf('var(--rule)',host));PR.af=AF.map(([,c])=>toLab(rgbOf(c,host)));PR.cache=new Map();
+}
 function protein(P){
   const el=$('th-protein');
-  if(!el.firstChild)el.innerHTML=`<div class="pic"></div><div class="cap">ESMFold structure, coloured by pLDDT</div>`;
-  const pic=el.firstChild,W=pic.clientWidth,H=pic.clientHeight;if(!W)return;
-  const pts=catmull(P.xyz,4);
-  const xs=pts.map(r=>r[0]),ys=pts.map(r=>r[1]),zs=pts.map(r=>r[2]);
-  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),z0=Math.min(...zs),z1=Math.max(...zs);
-  const pad=18,s=Math.min((W-2*pad)/(x1-x0),(H-2*pad)/(y1-y0)),cx=(x0+x1)/2,cy=(y0+y1)/2;
-  const X=x=>(W/2+(x-cx)*s).toFixed(1),Y=y=>(H/2-(y-cy)*s).toFixed(1),dz=z=>(z-z0)/(z1-z0||1);
-  const seg=[];for(let j=0;j+1<pts.length;j++)seg.push(j);
-  seg.sort((a,b)=>(pts[a][2]+pts[a+1][2])-(pts[b][2]+pts[b+1][2]));   // back to front
-  const w=Math.max(1.8,Math.min(3.2,s*0.85));let out='';
-  for(const j of seg){
-    const a=pts[j],b=pts[j+1],d=dz((a[2]+b[2])/2),r=Math.min(P.pl.length-1,Math.round(a[3])),c=afc(P.pl[r]);
-    const L=`x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}"`;
-    out+=`<line ${L} stroke-width="${(w+2.6).toFixed(1)}" style="stroke:var(--panel)"/><line ${L} stroke-width="${(w*(0.7+0.45*d)).toFixed(2)}" stroke-linecap="round" style="stroke:color-mix(in oklab,${c} ${Math.round(45+55*d)}%,var(--panel))"/>`;
+  if(!el.firstChild)el.innerHTML=`<div class="pic"><canvas aria-hidden="true"></canvas></div><div class="cap">ESMFold structure, coloured by pLDDT</div>`;
+  const pic=el.firstChild,cv=pic.firstChild,W=pic.clientWidth,H=pic.clientHeight;if(!W)return;
+  if(!PR.pts){
+    PR.pts=catmull(P.xyz,4);PR.cls=P.pl.map(afi);PR.settle=P.settle;
+    PR.R=Math.max(...PR.pts.map(p=>Math.hypot(p[0],p[2])));
+    const ys=PR.pts.map(p=>p[1]);PR.y0=Math.min(...ys);PR.y1=Math.max(...ys);
+    PR.X=new Float32Array(PR.pts.length);PR.Y=new Float32Array(PR.pts.length);PR.Z=new Float32Array(PR.pts.length);
+    PR.seg=Array.from({length:PR.pts.length-1},(_,j)=>j);
+    proteinColours();
   }
-  pic.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg>`;
+  const dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const pad=18;Object.assign(PR,{cv,W,H,dpr,s:Math.min((W-2*pad)/(2*PR.R),(H-2*pad)/(PR.y1-PR.y0))});
+  draw();
 }
+function segColour(cls,rho,d){
+  const key=cls*10000+Math.round(rho*12)*100+Math.round(d*40);let c=PR.cache.get(key);
+  if(!c){c=fromLab(mix(mix(PR.af[cls],PR.grey,Math.round(rho*12)/12),PR.panel,0.45+0.55*Math.round(d*40)/40));PR.cache.set(key,c)}
+  return c;
+}
+function draw(){
+  if(!PR.cv)return;
+  const {pts,X,Y,Z,W,H,s,dpr,seg}=PR,ctx=PR.cv.getContext('2d'),c=Math.cos(PR.th),sn=Math.sin(PR.th),cy=(PR.y0+PR.y1)/2;
+  let z0=Infinity,z1=-Infinity;
+  for(let i=0;i<pts.length;i++){const p=pts[i];X[i]=W/2+(p[0]*c+p[2]*sn)*s;Y[i]=H/2-(p[1]-cy)*s;const z=Z[i]=-p[0]*sn+p[2]*c;if(z<z0)z0=z;if(z>z1)z1=z}
+  seg.sort((a,b)=>(Z[a]+Z[a+1])-(Z[b]+Z[b+1]));   // back to front
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const w=Math.max(1.8,Math.min(3.2,s*0.85)),fade=PR.fade||1,dz=z1-z0||1;
+  for(const j of seg){
+    const d=((Z[j]+Z[j+1])/2-z0)/dz,r=Math.min(PR.cls.length-1,Math.round(pts[j][3])),rho=clamp((PR.k-PR.settle[r])/fade);
+    ctx.beginPath();ctx.moveTo(X[j],Y[j]);ctx.lineTo(X[j+1],Y[j+1]);
+    ctx.lineCap='butt';ctx.lineWidth=w+2.6;ctx.strokeStyle=PR.panelCss;ctx.stroke();
+    ctx.lineCap='round';ctx.lineWidth=w*(0.7+0.45*d);ctx.strokeStyle=segColour(PR.cls[r],rho,d);ctx.stroke();
+  }
+}
+let lastSpin=0;
+function spin(now){
+  if(!PR.vis||document.hidden){PR.spinning=false;return false}
+  PR.th+=Math.min(50,lastSpin?now-lastSpin:16)*2*Math.PI/48000;lastSpin=now;draw();return true;
+}
+function spinOn(){if(STILL||PR.spinning||!PR.vis||document.hidden)return;PR.spinning=true;lastSpin=0;run(spin)}
+document.addEventListener('visibilitychange',spinOn);
+
+// ------------------------------------------------------------------ molecule: atoms appear in settle order, bonds draw in once both ends are there
+const ELC={N:'var(--eN)',O:'var(--eO)',F:'var(--eF)'};
 function atomLabel(a,deg){
   const [,,lab,chg,nH]=a;
   if((lab==='C'||lab==='c')&&!chg&&deg>0)return '';
@@ -153,46 +244,102 @@ function atomLabel(a,deg){
   if(chg)s+=`<tspan baseline-shift="super" font-size="70%">${Math.abs(chg)>1?Math.abs(chg):''}${chg>0?'+':'−'}</tspan>`;
   return s;
 }
-function molecule(Q){
+const MO={k:Infinity};
+function molecule(Q,k=MO.k){
+  MO.k=k;
   const el=$('th-qm9');
   if(!el.firstChild)el.innerHTML=`<div class="pic"></div><div class="cap"><code>${esc(Q.smiles)}</code></div>`;
   const pic=el.firstChild,W=pic.clientWidth,H=pic.clientHeight;if(!W)return;
-  const ELC={N:'var(--eN)',O:'var(--eO)',F:'var(--eF)'},deg=Q.a.map(()=>0);Q.b.forEach(([i,j])=>{deg[i]++;deg[j]++});
+  const deg=Q.a.map(()=>0);Q.b.forEach(([i,j])=>{deg[i]++;deg[j]++});
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const a of Q.a){x0=Math.min(x0,a[0]);x1=Math.max(x1,a[0]);y0=Math.min(y0,a[1]);y1=Math.max(y1,a[1])}
   const pad=0.8,s=Math.min(W/(x1-x0+2*pad),H/(y1-y0+2*pad),54),cx=(x0+x1)/2,cy=(y0+y1)/2;
   const X=x=>W/2+(x-cx)*s,Y=y=>H/2-(y-cy)*s;
   const labs=Q.a.map((a,i)=>atomLabel(a,deg[i])),fs=Math.max(13,Math.min(19,s*0.42)),trim=fs*0.62,g=Math.max(3,s*0.09);
+  const st=Q.st||Q.a.map(()=>0),bt=Q.bt||Q.b.map(()=>-1),F=Q.fade||1,done=Q.a.map(()=>0);
   let bonds='',atoms='';
-  Q.b.forEach(([i,j,o])=>{
+  Q.b.forEach(([i,j,o],bi)=>{
+    const u=easeOut(clamp((k-Math.max(st[i],st[j],bt[bi]))/F));if(u<=0)return;
+    done[i]=Math.max(done[i],u);done[j]=Math.max(done[j],u);
+    if(st[j]<st[i])[i,j]=[j,i];                       // draw from the atom that was there first
     let ax=X(Q.a[i][0]),ay=Y(Q.a[i][1]),bx=X(Q.a[j][0]),by=Y(Q.a[j][1]);
     const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
     if(labs[i]){ax+=ux*trim;ay+=uy*trim}if(labs[j]){bx-=ux*trim;by-=uy*trim}
+    bx=ax+(bx-ax)*u;by=ay+(by-ay)*u;
     const ln=(off,dash)=>`<line x1="${(ax+nx*off).toFixed(1)}" y1="${(ay+ny*off).toFixed(1)}" x2="${(bx+nx*off).toFixed(1)}" y2="${(by+ny*off).toFixed(1)}" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"${dash?' stroke-dasharray="3 3"':''}/>`;
     if(o===2)bonds+=ln(-g/2)+ln(g/2);else if(o===3)bonds+=ln(0)+ln(-g)+ln(g);else if(o===1.5)bonds+=ln(-g/2)+ln(g/2,true);else bonds+=ln(0);
   });
-  Q.a.forEach((a,i)=>{if(labs[i])atoms+=`<text x="${X(a[0]).toFixed(1)}" y="${Y(a[1]).toFixed(1)}" text-anchor="middle" dominant-baseline="central" style="font:500 ${fs.toFixed(1)}px Inter,'Helvetica Neue',Arial,sans-serif;fill:${ELC[a[5]]||'var(--ink)'}">${labs[i]}</text>`});
+  Q.a.forEach((a,i)=>{
+    const op=clamp((k-st[i])/F);if(op<=0)return;
+    if(labs[i])atoms+=`<text x="${X(a[0]).toFixed(1)}" y="${Y(a[1]).toFixed(1)}" text-anchor="middle" dominant-baseline="central" opacity="${op.toFixed(2)}" style="font:500 ${fs.toFixed(1)}px Inter,'Helvetica Neue',Arial,sans-serif;fill:${ELC[a[5]]||'var(--ink)'}">${labs[i]}</text>`;
+    else if(done[i]<1)atoms+=`<circle cx="${X(a[0]).toFixed(1)}" cy="${Y(a[1]).toFixed(1)}" r="${Math.max(2.2,s*0.06).toFixed(1)}" fill="var(--ink)" opacity="${(op*(1-done[i])).toFixed(2)}"/>`;
+  });
   pic.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${bonds}${atoms}</svg>`;
 }
+
+// ------------------------------------------------------------------ text: words fill in at their settle step; a word another token
+// led with first shows that token (red) until it is replaced
 function text(id,X){
-  const el=$('th-'+id);if(!el)return;
+  const el=$('th-'+id);if(!el)return null;
+  const alt=new Map((X.alt||[]).map(([j,r])=>[j,r])),ev=[];
   let h='';
   X.tok.forEach((t,j)=>{
     if(j===0)t=t.trimStart();
-    const st=X.settle[j],a=Math.round(100*(1-(st-1)/X.T));
     const br=t.includes('↵');t=t.replace(/↵/g,'');
-    if(t)h+=`<span style="color:color-mix(in oklab,var(--ink) ${Math.round(22+0.78*a)}%,var(--panel))">${esc(t)}</span>`;
+    const sp=t.match(/^\s*/)[0],core=t.slice(sp.length);
+    h+=esc(sp);
+    if(core){
+      const a=Math.round(100*(1-(X.settle[j]-1)/X.T));
+      h+=`<span class="w" data-j="${j}" style="color:color-mix(in oklab,var(--ink) ${Math.round(22+0.78*a)}%,var(--panel))">${esc(core)}</span>`;
+      ev[j]=[...(alt.get(j)||[]).map(([f,s])=>[f,s.replace(/↵/g,'')||core,1]),[X.settle[j],core,0]];
+    }
     if(br&&!h.endsWith('\n'))h+='\n';
   });
   el.innerHTML=`<div class="pic"><div class="txt">${h}</div></div><div class="cap">Darker words settled earlier</div>`;
+  const box=el.querySelector('.txt'),W=[...box.querySelectorAll('.w')].map(s=>({s,e:ev[+s.dataset.j],n:-2}));
+  const show=(w,n)=>{if(w.n===n)return;w.n=n;
+    if(n<0){w.s.textContent=w.e[w.e.length-1][1];w.s.className='w ph'}
+    else{w.s.textContent=w.e[n][1];w.s.className=w.e[n][2]?'w tn':'w'}};
+  const seek=k=>{for(const w of W){let n=-1;while(n+1<w.e.length&&w.e[n+1][0]<=k)n++;show(w,n)}};
+  return {end:X.T+1,dur:3400,seek,reset(){box.classList.add('now');seek(-1);box.offsetWidth;box.classList.remove('now')}};
 }
-function pictures(){
-  if(!COVER)return;
-  protein(COVER.protein);molecule(COVER.qm9);text('owt',COVER.owt);text('lm1b',COVER.lm1b);
+
+// ------------------------------------------------------------------ players: replay once on first view, again on hover
+const PLAY={};
+function player(key,ob){
+  const p={...ob,playing:false,played:false};
+  p.start=at=>{p.reset();p.playing=true;
+    run(now=>{if(now<at)return true;const k=(now-at)/p.dur*p.end;p.seek(k);
+      if(k>=p.end){p.seek(Infinity);p.playing=false;p.played=true;return false}return true})};
+  return PLAY[key]=p;
+}
+const BOOT=performance.now();let queued=0;
+function setup(){
+  const C=COVER;
+  C.protein.settle=C.protein.settle||C.protein.pl.map(()=>0);
+  const pEnd=C.protein.T+1;PR.fade=pEnd*0.09;
+  C.qm9.fade=(C.qm9.T+1)*0.08;
+  protein(C.protein);molecule(C.qm9);
+  const tx={owt:text('owt',C.owt),lm1b:text('lm1b',C.lm1b)};
+  if(STILL){PR.k=Infinity;draw();return}
+  player('protein',{end:pEnd+PR.fade,dur:3600,seek:k=>{PR.k=k;if(!PR.spinning)draw()},reset(){PR.k=-1;if(!PR.spinning)draw()}});
+  player('qm9',{end:C.qm9.T+1+C.qm9.fade,dur:2800,seek:k=>molecule(C.qm9,k),reset(){molecule(C.qm9,-1)}});
+  for(const id of ['owt','lm1b'])if(tx[id])player(id,tx[id]);
+  for(const p of Object.values(PLAY))p.reset();
+  const io=new IntersectionObserver(es=>{for(const e of es){
+    const key=e.target.id.slice(3),p=PLAY[key];
+    if(key==='protein'){PR.vis=e.isIntersecting;spinOn()}
+    if(p&&!p.played&&!p.playing&&e.intersectionRatio>=0.5){const now=performance.now();p.start(Math.max(now+150,BOOT+1300+260*queued++))}
+  }},{threshold:[0,0.5]});
+  for(const key of Object.keys(PLAY)){
+    const th=$('th-'+key);io.observe(th);
+    if(HOVER)th.closest('.plate').addEventListener('mouseenter',()=>{const p=PLAY[key];if(p.played&&!p.playing)p.start(performance.now()+80)});
+  }
 }
 
 // ------------------------------------------------------------------ boot
-fetch('cover.json').then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{COVER=d;pictures()}).catch(()=>{});
-let rz=0;addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(pictures)});
+fetch('cover.json').then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{COVER=d;setup()}).catch(()=>{});
+let rz=0;addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{if(!COVER)return;protein(COVER.protein);molecule(COVER.qm9)})});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{proteinColours();draw()});
 }
 </script>
 </body>
