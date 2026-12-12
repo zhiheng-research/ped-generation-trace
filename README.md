@@ -11,7 +11,7 @@ voting for, what the model predicts, and when each position settles.
 | [`protein/`](protein/) | UniRef50 protein sequences, 256-token window | ready |
 | [`qm9/`](qm9/) | QM9 molecules, SMILES of 32 tokens | ready |
 | [`owt/`](owt/) | OpenWebText, 1024 GPT-2 tokens, top-p 0.9 | ready |
-| [`lm1b/`](lm1b/) | One Billion Word text, 128 BERT tokens, top-p 0.9 | ready |
+| [`lm1b/`](lm1b/) | One Billion Word Benchmark, 128 BERT tokens, top-p 0.9 | ready |
 
 The root `index.html` links the pages; each page links back. The preview on each of its cards (the final
 protein structure, the final molecule, the start of each text sample) is drawn from `cover.json`, which is
@@ -128,7 +128,7 @@ sanitizes it.
 
 ## LM1B (`lm1b/`)
 
-The page of `owt/` for the One Billion Word benchmark (LM1B): sequences of 128 `bert-base-uncased` tokens,
+The page of `owt/` for the One Billion Word Benchmark (LM1B): sequences of 128 `bert-base-uncased` tokens,
 so the text is lower case. Word pieces are joined for display (`##` pieces onto the previous piece, no space
 before closing punctuation, `it's`, `non-cash`, `3.9`, `1,000`); the detail panel shows the pieces as they are.
 LM1B rows are single sentences padded with `[PAD]`, and neither model is trained to predict `[PAD]`, so a
