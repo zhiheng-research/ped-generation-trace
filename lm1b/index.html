@@ -235,7 +235,7 @@ function joint(ids){   // display text per position; positions without a token (
   const o=detok(t);for(let i=0;i<ids.length;i++)if(ids[i]<0)o[i]=null;return o;
 }
 const isSp=t=>t>=0&&(SPECIAL.has(D.d.vocab[t])||/^\[unused\d+\]$/.test(D.d.vocab[t]));   // [unusedN]: reachable only by κ background votes
-let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=0,curT=512,fps=8,ticket=0;
+let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=1,curT=512,fps=8,ticket=0;
 
 function build(d){
   const K=d.meta.steps,L=d.meta.seq_len,F=K+2,k3=d.meta.topk;
@@ -514,7 +514,7 @@ const ro=new ResizeObserver(()=>drawChart());ro.observe($('fig'));
 const pro=new ResizeObserver(()=>{if(pdraw)pdraw()});pro.observe($('detail'));
 const sro=new ResizeObserver(()=>document.documentElement.style.setProperty('--strip-h',$('strip').offsetHeight+'px'));sro.observe($('strip'));
 legend();noDetail();
-load(0,512).catch(fail);
+load(1,512).catch(fail);   // open on PED (the second button)
 }
 </script>
 <script>

@@ -232,7 +232,7 @@ const tshort=t=>t<0?'—':VOC[t]+(t>=5&&t<10?` (id ${t})`:'');
 const scode=t=>`<code>${esc(tshort(t))}</code>`;
 const pct=v=>(100*v).toFixed(1)+'%';
 const cache={};
-let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=0,curT=256,fps=8,ticket=0,COLS=0,molColor='el';
+let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=1,curT=256,fps=8,ticket=0,COLS=0,molColor='el';
 
 // ---------------------------------------------------------------- colours resolved from the CSS tokens
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
@@ -799,7 +799,7 @@ const recolor=()=>{colors();if(D){render();drawKymo();drawVQ();if(pdraw)pdraw()}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolor);
 new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 colors();legend();molButtons();molLegend();noDetail();
-load(0,256);
+load(1,256);   // open on PED (the second button)
 }
 </script>
 <script>

@@ -216,7 +216,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const fileOf=(j,T)=>`${TRACES[j].k}_T${T}.json`;
 const tcode=t=>`<code>${esc(tname(t))}</code>`;
 const cache={};
-let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=0,curT=512,fps=8,ticket=0,COLS=0;
+let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=1,curT=512,fps=8,ticket=0,COLS=0;
 
 // ---------------------------------------------------------------- colours resolved from the CSS tokens
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
@@ -736,7 +736,7 @@ const recolor=()=>{colors();if(viewer){viewer.setBackgroundColor(hex(C.bg));molS
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolor);
 new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 colors();legend();molLegend();noDetail();molInit();
-load(0,512);
+load(1,512);   // open on PED (the second button)
 }
 </script>
 <script>

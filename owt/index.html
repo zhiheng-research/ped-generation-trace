@@ -201,7 +201,7 @@ function joint(ids){   // display text per position; runs of byte-fragment token
   if(dec)out[ids.length-1]+=dec.decode();
   return out;
 }
-let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=0,curT=512,fps=8,ticket=0;
+let D=null,frame=0,mode='ev',timer=null,sel=-1,spans=[],si=1,curT=512,fps=8,ticket=0;
 
 function build(d){
   const K=d.meta.steps,L=d.meta.seq_len,F=K+2,k3=d.meta.topk;
@@ -481,7 +481,7 @@ const pro=new ResizeObserver(()=>{if(pdraw)pdraw()});pro.observe($('detail'));
 const sro=new ResizeObserver(()=>document.documentElement.style.setProperty('--strip-h',$('strip').offsetHeight+'px'));sro.observe($('strip'));
 const cro=new ResizeObserver(()=>document.documentElement.style.setProperty('--col-h',document.querySelector('main.grid>section').offsetHeight+'px'));cro.observe(document.querySelector('main.grid>section'));
 legend();noDetail();
-load(0,512).catch(fail);
+load(1,512).catch(fail);   // open on PED (the second button)
 }
 </script>
 <script>
