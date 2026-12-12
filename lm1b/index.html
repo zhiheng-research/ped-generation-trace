@@ -173,7 +173,7 @@ const TX={
   find_none:L=>`All ${L} positions keep the token they are first revealed with: each position is decided at the step it gets its first vote.`,
   find:(L,n,pct,nr,all,late,fc)=>`${n} of the ${L} positions (${pct}) showed a token other than their final one at some point`+(nr?(nr===L?', and every position was cleared by reset at least once':`, and ${nr} positions were cleared by reset at least once`):'')+`. ${late} of the ${all} changes of leading token come in the last quarter of the steps, and final decoding changes ${fc} more.`,
   step:(f,K)=>`Step ${f} / ${K}`,decode:'Final decoding',sub0:'Λ = 0: no position has a vote yet',
-  sub:(f,l,t)=>`After ${f} updates: Λ = ${l}, τ = ${t}`,subDec:p=>`x is sampled from m(N_K) (top-p ${p})`,
+  sub:(f,l,t)=>`After ${f} updates: Λ = ${l}, τ = ${t}`,subDec:p=>`x is sampled from m(N_K)`,
   stats:['Positions with votes','Revealed this step','Leader changes this step','Leader changes so far','Mean posterior entropy','Mean votes per position'],
   perBar:b=>`${b} steps per bar`,decTick:'decode',
   legend:{ev:`<span><span class="k t b">&nbsp;&nbsp;</span>no votes yet</span><span><span class="k t n">new</span>first vote this step</span><span><span class="k t f">flip</span>leading token changed this step</span><span><span class="k t r">reset</span>cleared by reset this step</span><span><span class="k t tie">tie</span>tied vote counts</span>`,
