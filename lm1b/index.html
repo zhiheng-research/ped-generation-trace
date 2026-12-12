@@ -283,13 +283,52 @@ function build(d){
   return {d,K,L,F,k3,lead,nv,tie,ev,perPos,reveals,flips,voted,ent,settle,post,nDiff,nFirstWrong,nReset,finalChg};
 }
 
+// Default position: the one whose votes best show PED correcting itself. Another token leads for a while, then the
+// final token overtakes it on votes and leads to the end (not just at final decoding). Score = the shorter of the
+// two leads (as a share of the steps), times the early leader's strength (its peak votes, up to 3; model votes
+// count fully, background votes alone count less) and whether the final token ended above that peak. `ok(t,i)`
+// says which tokens are worth showing; when no position qualifies, `loose(t,i)` (if given) is tried instead. Among
+// positions scoring within 15% of the best, the earliest is taken, so the pick tends to sit near the top. With
+// no such position at all (MDM never changes a revealed token), the first acceptable position revealed nearest
+// the middle of the run. Recomputed for every trace (sampler, T).
+function correctionPos(ok,nm,loose){
+  const {K,L,lead,settle,perPos,d}=D;let best=-1,bs=0,info=null;
+  for(const okp of loose?[ok,loose]:[ok]){if(best>=0)break;const cand=[];
+  for(let i=0;i<L;i++){
+    const x=d.x[i];if(!okp(x,i)||lead[K*L+i]!==x)continue;
+    const endRun=K+1-settle[i];if(endRun<1)continue;
+    const dur=new Map();for(let f=1;f<settle[i];f++){const t=lead[f*L+i];if(t>=0&&t!==x)dur.set(t,(dur.get(t)||0)+1)}
+    let A=-1,dA=0;for(const [t,n] of dur)if(n>dA&&okp(t,i)){dA=n;A=t}
+    if(A<0)continue;
+    const c=new Map();let pA=0,mA=0;
+    for(const [,t,n,kind] of perPos[i]){
+      if(kind===2){c.clear();continue}
+      const v=(c.get(t)||0)+n;if(v<=0)c.delete(t);else c.set(t,v);
+      if(t===A){pA=Math.max(pA,c.get(A)||0);if(kind!==1&&n>0)mA+=n}
+    }
+    const cX=c.get(x)||0;
+    const s=Math.min(dA,endRun)/K*(0.5+0.5*Math.min(pA,3)/3)*(cX>pA?1:0.7)*(mA>0?1:0.6);
+    cand.push({s,info:{i,early:nm(A),final:nm(x),earlyLeadSteps:dA,finalLeadSteps:endRun,earlyPeakVotes:pA,earlyModelVotes:mA,finalVotes:cX,score:+s.toFixed(4)}});
+  }
+  if(cand.length){bs=Math.max(...cand.map(c=>c.s));const c=cand.find(c=>c.s>=0.85*bs);best=c.info.i;info=c.info}
+  }
+  if(best<0){
+    let bd=1e9;
+    for(let i=0;i<L;i++){if(!ok(d.x[i],i))continue;let r=1;while(r<=K&&lead[r*L+i]<0)r++;const dd=Math.abs(r-K/2);if(dd<bd){bd=dd;best=i;info={i,final:nm(d.x[i]),revealedAt:r,noCorrection:true}}}
+  }
+  window.__defaultPos=info;
+  return best;
+}
+function defaultSel(){return correctionPos(t=>/^[a-z]{2,}$/.test(D.d.vocab[t]),t=>D.d.vocab[t],t=>!SPECIAL.has(D.d.vocab[t]))}   // whole words; else any token but [CLS]/[SEP]/[PAD]/... ([unusedN] = κ background votes)
 function setup(){
   const g=$('galley'),{d,L}=D;
   g.innerHTML=d.x.map((t,i)=>`<span class="t" data-i="${i}"></span>`).join('');
   spans=[...g.querySelectorAll('.t')];
   $('slider').max=D.F-1;D.fdisp=joint(d.x);
-  frame=D.F-1;sel=-1;pdraw=pcur=null;texts();noDetail();   // open on the final sample, as the protein page; Play starts from step 0
+  frame=D.F-1;pdraw=pcur=null;texts();   // open on the final sample, as the protein page; Play starts from step 0
+  sel=defaultSel();if(sel>=0)detail(sel);else noDetail();   // a position where PED corrects itself, see correctionPos
   render();drawChart();
+  if(sel>=0&&g.scrollHeight>g.clientHeight){const r=spans[sel].getBoundingClientRect(),gr=g.getBoundingClientRect();g.scrollTop+=r.top-gr.top-g.clientHeight/3}
 }
 function texts(){
   const {L}=D,pct=x=>(100*x/L).toFixed(1)+'%';
