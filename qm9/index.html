@@ -81,13 +81,13 @@ input[type=range]::-moz-range-thumb{box-sizing:border-box;width:30px;height:18px
 .kfig canvas{position:absolute;left:44px;right:8px;top:6px;width:calc(100% - 52px);image-rendering:pixelated;image-rendering:crisp-edges;border-radius:2px}
 .kfig svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px;margin:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 16px;margin:0}
 .stats div{border-top:1px solid var(--rule);padding-top:6px}
 .stats dt{color:var(--mute);font-size:13px}
 .stats dd{margin:0;font:600 19px Newsreader,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fig{position:relative;height:170px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
-.mol{position:relative;height:310px;border-radius:6px;overflow:hidden;background:var(--bg);border:1px solid var(--rule)}
+.mol{position:relative;height:420px;border-radius:6px;overflow:hidden;background:var(--bg);border:1px solid var(--rule)}
 .mol svg{position:absolute;inset:0;width:100%;height:100%}
 .mol svg text.al{font:600 16px Inter,system-ui,sans-serif;paint-order:normal;stroke:none;dominant-baseline:central}
 .mol svg .hit{cursor:pointer}
@@ -95,6 +95,7 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 #moltitle{flex:1 1 100%}   /* the title keeps its own line, so its length never moves the buttons */
 .vq{position:relative;height:46px;margin-top:6px}
 .vq svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.wide{grid-column:1/-1}
 .detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px;grid-column:1/-1}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:4px 24px;align-items:start;margin-top:6px}
 .detail p{margin:4px 0;font-size:14px}
@@ -118,7 +119,7 @@ details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
 code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{color:var(--mute);font-size:13px;margin:6px 0 0}
 .sw{display:inline-block;width:14px;height:12px;border-radius:2px;vertical-align:middle;margin-right:5px}
-@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}
   .strip{position:static}}   /* merged with the view buttons, the bar is too tall to keep stuck to the top of a narrow screen */
 @media(max-width:600px){.seg button{padding:0 10px;font-size:13px}.box{padding:10px}.t{font-size:13px;height:30px}}
 @media(prefers-reduced-motion:reduce){.t{transition:none}}
@@ -183,11 +184,6 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
       <div class="kfig" id="kfig"><canvas id="kcv"></canvas><svg id="ksvg" role="img" aria-label="Space-time map: positions across, steps down"></svg></div>
       <p class="note" id="knote"></p>
     </section>
-    <section class="box">
-      <dl class="stats" id="stats"></dl>
-      <div class="fig" id="fig" style="margin-top:14px"><svg id="chart" role="img" aria-label="Positions with votes, reveals and leader changes per step"></svg></div>
-      <p class="note">Top: share of the 32 positions with at least one vote. Bottom: positions revealed (mint) and positions whose leading token changed (black) at each step; for large T one bar sums neighbouring steps (the number at top left is the axis maximum). Click to jump to a step.</p>
-    </section>
   </div>
   <div class="col">
     <section class="box">
@@ -201,6 +197,11 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
       <p class="note">The strip follows the evidence-leader string (the leading token of N wherever a position has votes, x̂₀ at the others) over the steps: at each step it is a valid molecule, parses but fails RDKit's checks, or does not parse. Hover the strip for the string, click it to jump to a step.</p>
     </section>
   </div>
+  <section class="box wide">
+    <dl class="stats" id="stats"></dl>
+    <div class="fig" id="fig" style="margin-top:14px"><svg id="chart" role="img" aria-label="Positions with votes, reveals and leader changes per step"></svg></div>
+    <p class="note">Top: share of the 32 positions with at least one vote. Bottom: positions revealed (mint) and positions whose leading token changed (black) at each step; for large T one bar sums neighbouring steps (the number at top left is the axis maximum). Click to jump to a step.</p>
+  </section>
   <section class="detail" id="detail"></section>
 </main>
 <script>
@@ -354,6 +355,7 @@ function render(){
   if(D.kap>0)st.push(['κ background votes so far',D.totBg[f]]);
   if(D.d.meta.corrector)st.push(['Positions reset this step',D.resets[f]]);
   $('stats').innerHTML=st.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
+  layoutStats(st.length);
   drawCursor();kCursor();drawMol();vqCursor();
   if(sel>=0&&pframe)pframe();
 }
@@ -454,6 +456,13 @@ function molTexts(f){   // title, SMILES line and note of the molecule panel at 
   return [who,smi||'<span class="note" style="font:inherit;font-size:14px">(empty string)</span>',st+tail];
 }
 let molResKey='';
+let statKey='';
+function layoutStats(n){   // even rows of tiles: never a last row holding one or two of them
+  const el=$('stats'),w=el.clientWidth;if(!w||n<1)return;
+  const key=n+'|'+w;if(key===statKey)return;statKey=key;
+  const fit=Math.max(1,Math.min(n,Math.floor((w+16)/186))),rows=Math.ceil(n/fit);
+  el.style.gridTemplateColumns=`repeat(${Math.ceil(n/rows)},minmax(0,1fr))`;
+}
 function reserveMol(){   // reserve the tallest title, SMILES line and note of this trace and view, so playback never reflows the page
   if(!D)return;
   const els=[$('moltitle'),$('smi'),$('molnote')],key=[si,curT,mode,...els.map(e=>e.clientWidth)].join('|');
@@ -745,7 +754,7 @@ $('ksvg').addEventListener('pointermove',e=>{if(!D)return;const a=kAt(e);if(!a){
 $('ksvg').addEventListener('pointerleave',()=>{ktip.hidden=true});
 $('ksvg').addEventListener('click',e=>{const a=kAt(e);if(!a)return;stop();sel=a.i;detail(a.i);setFrame(a.f)});
 document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
-new ResizeObserver(()=>{if(D){drawChart();drawVQ()}}).observe($('fig'));
+new ResizeObserver(()=>{if(D){drawChart();drawVQ();statKey='';layoutStats($('stats').children.length)}}).observe($('fig'));
 new ResizeObserver(()=>{if(D){drawKymo();layoutSeq(false)}}).observe($('seq'));
 new ResizeObserver(()=>{if(pdraw)pdraw()}).observe($('detail'));
 new ResizeObserver(()=>{if(D){drawMol();drawVQ()}}).observe($('mol'));
