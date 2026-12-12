@@ -13,7 +13,7 @@
    IDEA four plates, each a picture of its own final sample, drawn from the traces the page replays;
         each plate replays its sample in miniature (settle order from the trace) when it comes into view,
         and "step by step" in the title is itself written letter by letter, with one letter corrected
-   COLOUR warm paper and ink, hairline rules; pLDDT in AlphaFold bands; text previews shaded by settle time
+   COLOUR warm paper and ink, hairline rules; the protein in one blue; text previews shaded by settle time
    TYPE Newsreader throughout, letter-spaced capitals for labels */
 :root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#121110);--ink:light-dark(#1c1b18,#ebe7de);--mute:light-dark(#6f6a61,#a39e94);--rule:light-dark(#d8d3c7,#38352f);--panel:light-dark(#f3f0e8,#1a1917);--deep:light-dark(#0f5132,#b8f5d0);
   --af0:light-dark(#0053D6,#2f7cf0);
@@ -173,7 +173,7 @@ function rgbOf(css,host){const i=document.createElement('i');i.style.color=css;h
   const v=(c.match(/[-\d.e]+/g)||[0,0,0]).map(Number).slice(0,3);return c.startsWith('color(')?v.map(x=>x*255):v}
 
 // ------------------------------------------------------------------ protein: the final structure turns slowly; residues take their
-// pLDDT colour in the order they settled during sampling (grey = not yet settled; red = another amino acid leads for now)
+// colour (one blue) in the order they settled during sampling (grey = not yet settled; red = another amino acid leads for now)
 const AF=[[90,'var(--af0)'],[70,'#65CBF3'],[50,'#FFDB13'],[-1,'#FF7D45']];
 const afi=v=>AF.findIndex(([t])=>v>t);
 function catmull(P,n){   // centripetal-ish Catmull-Rom through the C-alpha positions, n points per segment
@@ -193,10 +193,10 @@ function proteinColours(){
 }
 function protein(P){
   const el=$('th-protein');
-  if(!el.firstChild)el.innerHTML=`<div class="pic"><canvas aria-hidden="true"></canvas></div><div class="cap">ESMFold structure, coloured by pLDDT</div>`;
+  if(!el.firstChild)el.innerHTML=`<div class="pic"><canvas aria-hidden="true"></canvas></div><div class="cap">ESMFold structure</div>`;
   const pic=el.firstChild,cv=pic.firstChild,W=pic.clientWidth,H=pic.clientHeight;if(!W)return;
   if(!PR.pts){
-    PR.pts=catmull(P.xyz,4);PR.cls=P.pl.map(afi);PR.settle=P.settle;PR.wr=P.wr;
+    PR.pts=catmull(P.xyz,4);PR.cls=P.xyz.map(()=>0);PR.settle=P.settle;PR.wr=P.wr;   // one blue throughout (AF[0])
     PR.R=Math.max(...PR.pts.map(p=>Math.hypot(p[0],p[2])));
     const ys=PR.pts.map(p=>p[1]);PR.y0=Math.min(...ys);PR.y1=Math.max(...ys);
     PR.X=new Float32Array(PR.pts.length);PR.Y=new Float32Array(PR.pts.length);PR.Z=new Float32Array(PR.pts.length);
