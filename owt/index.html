@@ -85,6 +85,7 @@ details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
 .scroll{overflow-x:auto}
 code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{color:var(--mute);font-size:13px}
+@media(min-width:901px){.grid>section{position:sticky;top:min(calc(var(--strip-h,0px) + 12px),calc(100vh - var(--col-h,0px) - 12px))}}   /* as on the LM1B page: the text holds still below the sticky bar while the side scrolls past it; taller than the window, it first scrolls with the page and holds once its foot is in view */
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.galley{height:56vh}
   .strip{position:static}}   /* merged with the view buttons, the bar is too tall to keep stuck to the top of a narrow screen */
 @media(max-width:600px){.galley{font-size:14px;padding:12px}.seg button{padding:0 10px;font-size:13px}}
@@ -435,6 +436,8 @@ $('chart').addEventListener('click',e=>{if(!chartX)return;const r=$('chart').get
 document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
 const ro=new ResizeObserver(()=>drawChart());ro.observe($('fig'));
 const pro=new ResizeObserver(()=>{if(pdraw)pdraw()});pro.observe($('detail'));
+const sro=new ResizeObserver(()=>document.documentElement.style.setProperty('--strip-h',$('strip').offsetHeight+'px'));sro.observe($('strip'));
+const cro=new ResizeObserver(()=>document.documentElement.style.setProperty('--col-h',document.querySelector('main.grid>section').offsetHeight+'px'));cro.observe(document.querySelector('main.grid>section'));
 legend();noDetail();
 load(0,512).catch(fail);
 }
