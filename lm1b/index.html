@@ -73,7 +73,6 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .plg i.dash,.ptip i.dash{background:repeating-linear-gradient(90deg,var(--mute) 0 4px,transparent 4px 7px)!important}
 .pt{font-size:13px;color:var(--mute);margin:10px 0 0}
 .pfig{position:relative;height:160px}
-.pfig.small{height:110px}
 .pfig svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .ptip{position:absolute;z-index:2;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;font-size:13px;line-height:1.45;box-shadow:0 2px 8px rgb(0 0 0/.12);max-width:280px}
 details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
@@ -182,8 +181,8 @@ const TX={
   d_title:(i,t)=>`Position ${i}: final ${t}`,
   d_settle:s=>`Unchanged from step ${s} on`,d_noVoteEnd:'No votes until the last step; appears only at final decoding',d_decOnly:'Decided only at final decoding (differs from the leader of N_K)',d_decTie:(s,n,inn)=>`Decided only at final decoding: the votes ended tied (${s}, ${n} ${n===1?'vote':'votes'} each), and the final token ${inn?'was drawn from m(N_K)':'drawn from m(N_K) is not among them'}`,d_tieEnd:(s,n)=>` (votes tied at the end: ${s}, ${n} ${n===1?'vote':'votes'} each)`,
   d_sum:(K,tot,fin,k3,top)=>`. At step ${K}: ${tot} ${tot===1?'vote':'votes'} in total, ${fin} for the final token. Posterior top ${k3} before final decoding: ${top}`,
-  d_c1:'Vote counts over the steps (drop to 0 when reset)',d_c2:k3=>`Probability of the same tokens under the posterior m (only the top ${k3} were recorded; gaps mean outside the top ${k3})`,
-  a_ps1:'Vote counts of each token at this position',a_ps2:'Posterior probability of each token at this position',
+  d_c1:'Vote counts over the steps (drop to 0 when reset)',
+  a_ps1:'Vote counts of each token at this position',
   d_hist:n=>`Vote history (${n} ${n===1?'step':'steps'} with votes)`,d_th:k3=>['Step','Λ','Votes this step','Leader (most votes)',`m the votes were drawn from (top ${k3})`],d_none:'This position received no votes on the grid',d_tie:n=>`tie, ${n} ${n===1?'vote':'votes'} each`,d_noLead:'none',d_more:n=>`${n} more`,d_tieNote:'“=” marks tied vote counts. The text view keeps the earlier leader until one token pulls ahead; the final token is drawn from m(N_K), which can break a tie either way.',
   other:n=>`${n} others`,tip_step:(f,l)=>`<b>Step ${f}</b>, Λ = ${l}`,tip_v:(name,n)=>`${name}: ${n} ${n===1?'vote':'votes'}`,tip_m:(p,k3)=>`, m ${p==null?`not in top ${k3}`:p}`,
   loadT:(lab,n,tot)=>`Loading the ${lab} trace: ${n}${tot} MB`,failed:lab=>`Could not load the ${lab} trace.`,labT:(lab,T)=>`${lab}, T=${T}`};
@@ -387,24 +386,21 @@ function detail(i){
   $('detail').innerHTML=`<h2>${tr().d_title(i,v(fin))}</h2><p>${stTxt}${tr().d_sum(K,tot,finN,k3,top(K))}</p>
   <div class="plg">${lines.map(l=>`<span>${sw(l)}${l.other?esc(l.name):v(l.t)}</span>`).join('')}</div>
   <p class="pt">${esc(tr().d_c1)}</p><div class="pfig" id="pf1"><svg id="ps1" role="img" aria-label="${esc(tr().a_ps1)}"></svg></div>
-  <p class="pt">${esc(tr().d_c2(k3))}</p><div class="pfig small" id="pf2"><svg id="ps2" role="img" aria-label="${esc(tr().a_ps2)}"></svg></div>
   <div class="ptip" id="ptip" hidden></div>
   <details><summary>${esc(tr().d_hist(ks.length))}</summary><div class="scroll"><table class="hist"><thead><tr>${th.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="5">${esc(tr().d_none)}</td></tr>`}</tbody></table></div>${Object.keys(tieAt).length?`<p class="note">${esc(tr().d_tieNote)}</p>`:''}</details>`;
   let X=null;
   pdraw=()=>{
-    const s1=$('ps1'),s2=$('ps2');if(!s1||!s2)return;
-    const W=s1.clientWidth,H1=s1.clientHeight,H2=s2.clientHeight;if(!W)return;
+    const s1=$('ps1');if(!s1)return;
+    const W=s1.clientWidth,H1=s1.clientHeight;if(!W)return;
     const ml=30,mr=W<360?8:92,mt=8,mb=20;X=f=>ml+(W-ml-mr)*f/(K+1);
-    const ymax=Math.max(1,...lines.map(l=>Math.max(...l.cnt))),Y1=c=>mt+(H1-mt-mb)*(1-c/ymax),Y2=p=>mt+(H2-mt-mb)*(1-p);
+    const ymax=Math.max(1,...lines.map(l=>Math.max(...l.cnt))),Y1=c=>mt+(H1-mt-mb)*(1-c/ymax);
     const grid=(Y,vals,H,fmt)=>vals.map(q=>`<line x1="${ml}" x2="${X(K+1)}" y1="${Y(q)}" y2="${Y(q)}" stroke="var(--rule)"/><text x="${ml-6}" y="${Y(q)+4}" text-anchor="end">${fmt(q)}</text>`).join('');
-    const xt=[0,Math.round(K/2),K].map(f=>`<text x="${X(f+0.5)}" y="${H2-4}" text-anchor="middle">${f}</text>`).join('');
+    const xt=[0,Math.round(K/2),K].map(f=>`<text x="${X(f+0.5)}" y="${H1-4}" text-anchor="middle">${f}</text>`).join('');
     const yv=ymax>=4?[0,Math.round(ymax/2),ymax]:[0,ymax];
-    let o1=grid(Y1,yv,H1,q=>q),o2=grid(Y2,[0,0.5,1],H2,q=>q);
+    let o1=grid(Y1,yv,H1,q=>q);
     for(const l of [...lines].reverse()){
       const a=l.cnt;let p=`M${X(0)},${Y1(a[0])}`;for(let f=1;f<=K;f++)p+=`H${X(f)}V${Y1(a[f])}`;p+=`H${X(K+1)}`;
       o1+=`<path d="${p}" fill="none" stroke="${l.col}" stroke-width="2"${l.other?' stroke-dasharray="4 3"':''} stroke-linejoin="round"/>`;
-      let q='';for(let f=0;f<=K;f++){const pv=l.p[f];if(pv==null)continue;q+=(f>0&&l.p[f-1]!=null)?`V${Y2(pv)}H${X(f+1)}`:`M${X(f)},${Y2(pv)}H${X(f+1)}`}
-      if(q)o2+=`<path d="${q}" fill="none" stroke="${l.col}" stroke-width="2" stroke-linejoin="round"/>`;
     }
     if(mr>40){
       const lab=lines.map(l=>({l,y:Y1(l.cnt[K])})).sort((a,b)=>a.y-b.y);
@@ -412,13 +408,12 @@ function detail(i){
       if(lab.length){lab[lab.length-1].y=Math.min(lab[lab.length-1].y,H1-mb);for(let j=lab.length-2;j>=0;j--)lab[j].y=Math.min(lab[j].y,lab[j+1].y-15);lab[0].y=Math.max(lab[0].y,mt+4);for(let j=1;j<lab.length;j++)lab[j].y=Math.max(lab[j].y,lab[j-1].y+15)}
       o1+=lab.map(({l,y})=>{const nm=l.name.length>9?l.name.slice(0,8)+'…':l.name;return `<rect x="${X(K+1)+4}" y="${y-1.5}" width="10" height="3" rx="1.5" fill="${l.col}"/><text x="${X(K+1)+18}" y="${y+4}" style="fill:var(--ink)">${esc(nm)} ${l.cnt[K]}</text>`}).join('');
     }
-    o1+=`<line class="pc" y1="${mt}" y2="${H1-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line class="ph" y1="${mt}" y2="${H1-mb}" stroke="var(--mute)" visibility="hidden"/>`;
-    o2+=xt+`<line class="pc" y1="${mt}" y2="${H2-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line class="ph" y1="${mt}" y2="${H2-mb}" stroke="var(--mute)" visibility="hidden"/>`;
-    s1.innerHTML=o1;s2.innerHTML=o2;pcur();
+    o1+=xt+`<line class="pc" y1="${mt}" y2="${H1-mb}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 3"/><line class="ph" y1="${mt}" y2="${H1-mb}" stroke="var(--mute)" visibility="hidden"/>`;
+    s1.innerHTML=o1;pcur();
   };
   pcur=()=>{if(!X)return;const xx=frame<=K?X(frame+0.5):X(K+1);for(const c of $('detail').querySelectorAll('.pc')){c.setAttribute('x1',xx);c.setAttribute('x2',xx)}};
   const fAt=(svg,e)=>{const r=svg.getBoundingClientRect(),W=r.width,mr=W<360?8:92;return Math.max(0,Math.min(K,Math.floor((e.clientX-r.left-30)/(W-30-mr)*(K+1))))};
-  for(const id of ['ps1','ps2']){
+  for(const id of ['ps1']){
     const svg=$(id);
     svg.addEventListener('pointermove',e=>{if(!X)return;const f=fAt(svg,e),xx=X(f+0.5),tip=$('ptip'),box=$('detail').getBoundingClientRect();
       for(const h of $('detail').querySelectorAll('.ph')){h.setAttribute('x1',xx);h.setAttribute('x2',xx);h.setAttribute('visibility','visible')}
