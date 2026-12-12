@@ -118,6 +118,7 @@ details summary{cursor:pointer;font-size:14px;margin-top:10px;min-height:32px}
 code{font:13px ui-monospace,Menlo,monospace;background:var(--blank);padding:0 3px;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note{color:var(--mute);font-size:13px;margin:6px 0 0}
 .sw{display:inline-block;width:14px;height:12px;border-radius:2px;vertical-align:middle;margin-right:5px}
+@media(min-width:1001px){.grid>.col:first-child{position:sticky;top:calc(var(--strip-h,0px) + 12px);max-height:calc(100vh - var(--strip-h,0px) - 24px);overflow:auto}}   /* as on the LM1B page: the left column holds still, the molecule and the position panel scroll past it */
 @media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .strip{position:static}}   /* merged with the view buttons, the bar is too tall to keep stuck to the top of a narrow screen */
 @media(max-width:600px){.seg button{padding:0 10px;font-size:13px}.box{padding:10px}.t{font-size:13px;height:30px}}
@@ -747,6 +748,7 @@ $('ksvg').addEventListener('click',e=>{const a=kAt(e);if(!a)return;stop();sel=a.
 document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
 new ResizeObserver(()=>{if(D){drawChart();drawVQ()}}).observe($('fig'));
 new ResizeObserver(()=>{if(D){drawKymo();layoutSeq(false)}}).observe($('seq'));
+new ResizeObserver(()=>document.documentElement.style.setProperty('--strip-h',$('strip').offsetHeight+'px')).observe($('strip'));
 new ResizeObserver(()=>{if(pdraw)pdraw()}).observe($('detail'));
 new ResizeObserver(()=>{if(D){drawMol();drawVQ()}}).observe($('mol'));
 new ResizeObserver(()=>{if(D)reserveMol()}).observe($('molnote').parentNode);
