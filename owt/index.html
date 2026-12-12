@@ -64,6 +64,7 @@ input[type=range]::-moz-range-thumb{box-sizing:border-box;width:30px;height:18px
 .fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px}
+.strip .legend{flex:1 0 100%;margin-top:0}   /* own row of the sticky bar: stays in view while the text scrolls */
 .legend span.k{display:inline-block;min-width:26px;padding:0 4px;border-radius:3px;margin-right:4px;color:var(--ink)}
 .ramp{display:inline-block;width:90px;height:12px;border-radius:2px;vertical-align:middle;background:linear-gradient(90deg,var(--deep),var(--mint))}
 .detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px}
@@ -137,10 +138,10 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
   </div>
   <div class="stepbox"><div class="big" id="stepbig">—</div><div class="note" id="stepsub" style="margin:0"></div></div>
   <div class="slide"><input type="range" id="slider" min="0" max="1" value="0" aria-label="Step"></div>
+  <div class="legend" id="legend"></div>
 </div>
 <main class="band grid" style="padding-top:8px">
   <section>
-    <div class="legend" id="legend"></div>
     <div class="galley" id="galley" aria-live="off"></div>
     <p class="note">Click any token to see its vote history and posterior. Keyboard: space to play or pause, ← → to step. GPT-2 splits some characters, such as curly quotes, into several byte tokens: the character is drawn on the last of them, and the panel writes such tokens as bytes, e.g. ‹E2 80›.</p>
   </section>

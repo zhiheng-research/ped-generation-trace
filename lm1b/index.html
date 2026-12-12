@@ -64,6 +64,7 @@ input[type=range]::-moz-range-thumb{box-sizing:border-box;width:30px;height:18px
 .fig svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px}
+.strip .legend{flex:1 0 100%;margin-top:0}   /* own row of the sticky bar: stays in view while the text scrolls */
 .legend span.k{display:inline-block;min-width:26px;padding:0 4px;border-radius:3px;margin-right:4px;color:var(--ink)}
 .ramp{display:inline-block;width:90px;height:12px;border-radius:2px;vertical-align:middle;background:linear-gradient(90deg,var(--deep),var(--mint))}
 .detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px}
@@ -110,7 +111,7 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
 @media(max-width:600px){.galley{font-size:17.5px;padding:14px}}
 .t.sp{font:500 12px Inter,system-ui,sans-serif;letter-spacing:.03em;color:var(--mute);vertical-align:2px}
 .t.sp.f{color:var(--bg)}.t.sp.n{color:var(--ink)}.t.sp.b{color:transparent}
-@media(min-width:901px){.grid>section{position:sticky;top:16px}}
+@media(min-width:901px){.grid>section{position:sticky;top:calc(var(--strip-h,0px) + 12px)}}   /* below the sticky bar */
 /* x-hat-0 drawn by the page: the fonts' web subsets have no combining circumflex (U+0302) or subscript zero
    (U+2080), so browsers borrowed them from other fonts and misplaced them. A spacing circumflex (U+02C6) sits
    centred over the x and the 0 is a <sub>. */
@@ -143,10 +144,10 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
   </div>
   <div class="stepbox"><div class="big" id="stepbig">—</div><div class="note" id="stepsub" style="margin:0"></div></div>
   <div class="slide"><input type="range" id="slider" min="0" max="1" value="0" aria-label="Step"></div>
+  <div class="legend" id="legend"></div>
 </div>
 <main class="band grid" style="padding-top:8px">
   <section>
-    <div class="legend" id="legend"></div>
     <div class="galley" id="galley" aria-live="off"></div>
     <p class="note">Click any token to see its vote history and posterior. Keyboard: space to play or pause, ← → to step. Tokens are BERT word pieces (bert-base-uncased, so the text is lower case); a piece that continues a word, such as <code>##ing</code>, is drawn joined to the one before it, and the panel shows pieces as they are. LM1B rows are single sentences padded with [PAD], and neither model is trained to predict [PAD], so a sample fills all 128 positions, normally as one [CLS] … [SEP] span of a few sentences.</p>
   </section>
@@ -469,6 +470,7 @@ $('chart').addEventListener('click',e=>{if(!chartX)return;const r=$('chart').get
 document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
 const ro=new ResizeObserver(()=>drawChart());ro.observe($('fig'));
 const pro=new ResizeObserver(()=>{if(pdraw)pdraw()});pro.observe($('detail'));
+const sro=new ResizeObserver(()=>document.documentElement.style.setProperty('--strip-h',$('strip').offsetHeight+'px'));sro.observe($('strip'));
 legend();noDetail();
 load(0,512).catch(fail);
 }
