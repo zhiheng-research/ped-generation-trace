@@ -41,7 +41,8 @@ h2::before,h2::after{content:"";flex:1;border-top:1px solid var(--rule)}
 .plate{display:flex;flex-direction:column;color:inherit;text-decoration:none}
 .thumb{height:250px;background:var(--panel);border:1px solid var(--rule);display:flex;flex-direction:column;overflow:hidden;transition:border-color .2s}
 .plate:hover .thumb{border-color:var(--mute)}
-.pic{position:relative;flex:1}
+.pic{position:relative;flex:1;transition:opacity .38s ease}
+.pic.gone{opacity:0}
 .pic svg,.pic canvas{position:absolute;inset:0;width:100%;height:100%}
 .cap{padding:0 16px 12px;font:italic 400 13.5px/1.35 var(--serif);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cap code{font:500 12px var(--mono);font-style:normal;color:var(--ink)}
@@ -303,15 +304,23 @@ function text(id,X){
   return {end:X.T+1,dur:3400,seek,reset(){box.classList.add('now');seek(-1);box.offsetWidth;box.classList.remove('now')}};
 }
 
-// ------------------------------------------------------------------ players: replay once on first view, again on hover
-const PLAY={};
+// ------------------------------------------------------------------ players: play on first view, then again 6 s after each
+// replay ends (only while the plate is on screen; fades out first); hovering a plate replays it at once
+const PLAY={},AGAIN=6000,FADE=380;
 function player(key,ob){
-  const p={...ob,playing:false,played:false};
-  p.start=at=>{p.reset();p.playing=true;
-    run(now=>{if(now<at)return true;const k=(now-at)/p.dur*p.end;p.seek(k);
-      if(k>=p.end){p.seek(Infinity);p.playing=false;p.played=true;return false}return true})};
+  const p={...ob,playing:false,played:false,vis:false,due:false,gen:0,timer:0},pic=()=>$('th-'+key).querySelector('.pic');
+  p.start=(at,soft)=>{
+    clearTimeout(p.timer);p.due=false;p.playing=true;const g=++p.gen;
+    const go=()=>{if(g!==p.gen)return;pic().classList.remove('gone');p.reset();
+      run(now=>{if(g!==p.gen)return false;if(now<at)return true;const k=(now-at)/p.dur*p.end;p.seek(k);
+        if(k<p.end)return true;
+        p.seek(Infinity);p.playing=false;p.played=true;p.timer=setTimeout(p.again,AGAIN);return false})};
+    if(soft){pic().classList.add('gone');at+=FADE;setTimeout(go,FADE)}else go();
+  };
+  p.again=()=>{if(p.vis&&!document.hidden)p.start(performance.now()+150,true);else p.due=true};
   return PLAY[key]=p;
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)for(const p of Object.values(PLAY))if(p.due&&p.vis)p.start(performance.now()+150,true)});
 const BOOT=performance.now();let queued=0;
 function setup(){
   const C=COVER;
@@ -328,11 +337,15 @@ function setup(){
   const io=new IntersectionObserver(es=>{for(const e of es){
     const key=e.target.id.slice(3),p=PLAY[key];
     if(key==='protein'){PR.vis=e.isIntersecting;spinOn()}
-    if(p&&!p.played&&!p.playing&&e.intersectionRatio>=0.5){const now=performance.now();p.start(Math.max(now+150,BOOT+1300+260*queued++))}
+    if(!p)continue;
+    p.vis=e.isIntersecting&&e.intersectionRatio>=0.5;if(!p.vis)continue;
+    const now=performance.now();
+    if(!p.played&&!p.playing)p.start(Math.max(now+150,BOOT+1300+260*queued++));
+    else if(p.due)p.start(now+150,true);
   }},{threshold:[0,0.5]});
   for(const key of Object.keys(PLAY)){
     const th=$('th-'+key);io.observe(th);
-    if(HOVER)th.closest('.plate').addEventListener('mouseenter',()=>{const p=PLAY[key];if(p.played&&!p.playing)p.start(performance.now()+80)});
+    if(HOVER)th.closest('.plate').addEventListener('mouseenter',()=>PLAY[key].start(performance.now()+80));
   }
 }
 
