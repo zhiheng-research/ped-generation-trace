@@ -552,7 +552,8 @@ function detail(i){
   const nCol=cols.length,hidden=V-nCol,hid=[...Array(V).keys()].filter(v=>!cols.includes(v));
   let oth=null;if(hid.length){const a=new Float32Array(K+1),b=new Float32Array(K+1);for(const v of hid)for(let f=0;f<=K;f++){a[f]+=sg[v][f];b[f]+=bgv[v][f]}
     if(Math.max(...a)+Math.max(...b)>0)oth={sg:a,bg:b,peak:Math.max(...Array.from(a,(x,f)=>x+b[f]))}}
-  const others=[...Array(V).keys()].filter(v=>v!==fin&&peak(v)>0).sort((a,b)=>peak(b)-peak(a)||a-b);
+  const led=new Map();for(let f=1;f<=K;f++){const t=lead[f*L+i];if(t>=0&&t!==fin)led.set(t,(led.get(t)||0)+1)}   // steps each other token led here
+  const others=[...Array(V).keys()].filter(v=>v!==fin&&peak(v)>0).sort((a,b)=>(led.get(b)||0)-(led.get(a)||0)||peak(b)-peak(a)||a-b);   // tokens that led first
   const shown=[fin,...others.slice(0,3)],rest=others.slice(3);
   const lc=['var(--ink)','var(--s4)','var(--s5)','var(--s7)'],colOf=new Map(shown.map((t,j)=>[t,lc[j]]));
   const lines=shown.map(t=>({t,name:tshort(t),col:colOf.get(t),cnt:tot[t]}));
@@ -692,30 +693,37 @@ function texts(){
 // final token overtakes it on votes and leads to the end (not just at final decoding). Score = the shorter of the
 // two leads (as a share of the steps), times the early leader's strength (its peak votes, up to 3; model votes
 // count fully, background votes alone count less) and whether the final token ended above that peak. `ok(t,i)`
-// says which tokens are worth showing; when no position qualifies, `loose(t,i)` (if given) is tried instead. Among
-// positions scoring within 15% of the best, the earliest is taken, so the pick tends to sit near the top. With
-// no such position at all (MDM never changes a revealed token), the first acceptable position revealed nearest
-// the middle of the run. Recomputed for every trace (sampler, T).
+// says which tokens are worth showing. Both leads must be clear (the early leader >= 15% of the steps, the final
+// token >= 10%); failing that, the early leader may be any `loose(t,i)` token (on QM9 bos/eos/pad, on LM1B
+// [unusedN], ...), then both may, then the clear-lead requirement is dropped. Among positions scoring within
+// 15% of the best, the earliest is taken, so the pick tends to sit near the top. With no such position at all
+// (MDM never changes a revealed token), the first acceptable position revealed nearest the middle of the run.
+// Recomputed for every trace (sampler, T).
 function correctionPos(ok,nm,loose){
-  const {K,L,lead,settle,perPos,d}=D;let best=-1,bs=0,info=null;
-  for(const okp of loose?[ok,loose]:[ok]){if(best>=0)break;const cand=[];
-  for(let i=0;i<L;i++){
-    const x=d.x[i];if(!okp(x,i)||lead[K*L+i]!==x)continue;
-    const endRun=K+1-settle[i];if(endRun<1)continue;
-    const dur=new Map();for(let f=1;f<settle[i];f++){const t=lead[f*L+i];if(t>=0&&t!==x)dur.set(t,(dur.get(t)||0)+1)}
-    let A=-1,dA=0;for(const [t,n] of dur)if(n>dA&&okp(t,i)){dA=n;A=t}
-    if(A<0)continue;
-    const c=new Map();let pA=0,mA=0;
-    for(const [,t,n,kind] of perPos[i]){
-      if(kind===2){c.clear();continue}
-      const v=(c.get(t)||0)+n;if(v<=0)c.delete(t);else c.set(t,v);
-      if(t===A){pA=Math.max(pA,c.get(A)||0);if(kind!==1&&n>0)mA+=n}
+  const {K,L,lead,settle,perPos,d}=D;let best=-1,info=null;
+  const lo=loose||ok;
+  // passes: [filter for the final token, filter for the early leader, require clear leads]; the early leader must
+  // lead >= 15% of the steps and the final token >= 10% (the last steps) unless the pass drops that requirement
+  const passes=[[ok,ok,true],[ok,lo,true],[lo,lo,true],[ok,ok,false],[lo,lo,false]];
+  for(const [okX,okA,clear] of passes){
+    const cand=[];
+    for(let i=0;i<L;i++){
+      const x=d.x[i];if(!okX(x,i)||lead[K*L+i]!==x)continue;
+      const endRun=K+1-settle[i];if(endRun<1)continue;
+      const dur=new Map();for(let f=1;f<settle[i];f++){const t=lead[f*L+i];if(t>=0&&t!==x)dur.set(t,(dur.get(t)||0)+1)}
+      let A=-1,dA=0;for(const [t,n] of dur)if(n>dA&&okA(t,i)){dA=n;A=t}
+      if(A<0||clear&&(dA<0.15*K||endRun<0.1*K))continue;
+      const c=new Map();let pA=0,mA=0;
+      for(const [,t,n,kind] of perPos[i]){
+        if(kind===2){c.clear();continue}
+        const v=(c.get(t)||0)+n;if(v<=0)c.delete(t);else c.set(t,v);
+        if(t===A){pA=Math.max(pA,c.get(A)||0);if(kind!==1&&n>0)mA+=n}
+      }
+      const cX=c.get(x)||0;
+      const s=Math.min(dA,endRun)/K*(0.5+0.5*Math.min(pA,3)/3)*(cX>pA?1:0.7)*(mA>0?1:0.6);
+      cand.push({s,info:{i,early:nm(A),final:nm(x),earlyLeadSteps:dA,finalLeadSteps:endRun,earlyPeakVotes:pA,earlyModelVotes:mA,finalVotes:cX,score:+s.toFixed(4)}});
     }
-    const cX=c.get(x)||0;
-    const s=Math.min(dA,endRun)/K*(0.5+0.5*Math.min(pA,3)/3)*(cX>pA?1:0.7)*(mA>0?1:0.6);
-    cand.push({s,info:{i,early:nm(A),final:nm(x),earlyLeadSteps:dA,finalLeadSteps:endRun,earlyPeakVotes:pA,earlyModelVotes:mA,finalVotes:cX,score:+s.toFixed(4)}});
-  }
-  if(cand.length){bs=Math.max(...cand.map(c=>c.s));const c=cand.find(c=>c.s>=0.85*bs);best=c.info.i;info=c.info}
+    if(cand.length){const bs=Math.max(...cand.map(c=>c.s)),c=cand.find(c=>c.s>=0.85*bs);best=c.info.i;info=c.info;break}
   }
   if(best<0){
     let bd=1e9;
@@ -725,7 +733,7 @@ function correctionPos(ok,nm,loose){
   return best;
 }
 function defaultSel(){
-  const i=correctionPos(t=>!DROP.has(t),t=>VOC[t]);if(i>=0)return i;
+  const i=correctionPos(t=>!DROP.has(t),t=>VOC[t],()=>true);if(i>=0)return i;
   const j=D.d.x.findIndex(t=>!DROP.has(t));return j>=0?j:0;
 }
 function setup(){
