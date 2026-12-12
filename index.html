@@ -48,10 +48,10 @@ h2::before,h2::after{content:"";flex:1;border-top:1px solid var(--rule)}
 .cap code{font:500 12px var(--mono);font-style:normal;color:var(--ink)}
 .txt{position:absolute;inset:18px 20px 2px;font:400 14.5px/1.65 var(--serif);white-space:pre-wrap;overflow:hidden;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
 /* replay: a word not yet voted for is a blank bar; one that leads but is later replaced is red */
-.txt .w{border-radius:2px;transition:color .4s ease,background-color .4s ease}
-.txt .w.ph{color:transparent!important;background:color-mix(in oklab,var(--ink) 7%,var(--panel))}
-.txt .w.tn{color:color-mix(in oklab,var(--eO) 72%,var(--panel))!important}
-.txt.now .w{transition:none}
+.txt .w,.cap .w{border-radius:2px;transition:color .4s ease,background-color .4s ease}
+.txt .w.ph,.cap .w.ph{color:transparent!important;background:color-mix(in oklab,var(--ink) 7%,var(--panel))}
+.txt .w.tn,.cap .w.tn{color:color-mix(in oklab,var(--eO) 72%,var(--panel))!important}
+.txt.now .w,.cap.now .w{transition:none}
 /* title: blanks filled in, one letter first wrong */
 .pre #sbs{color:transparent}
 #sbs .lt{display:inline-block;position:relative;transition:color .55s ease,filter .55s ease,opacity .55s ease}
@@ -173,7 +173,7 @@ function rgbOf(css,host){const i=document.createElement('i');i.style.color=css;h
   const v=(c.match(/[-\d.e]+/g)||[0,0,0]).map(Number).slice(0,3);return c.startsWith('color(')?v.map(x=>x*255):v}
 
 // ------------------------------------------------------------------ protein: the final structure turns slowly; residues take their
-// pLDDT colour in the order they settled during sampling (grey = not yet settled)
+// pLDDT colour in the order they settled during sampling (grey = not yet settled; red = another amino acid leads for now)
 const AF=[[90,'var(--af0)'],[70,'#65CBF3'],[50,'#FFDB13'],[-1,'#FF7D45']];
 const afi=v=>AF.findIndex(([t])=>v>t);
 function catmull(P,n){   // centripetal-ish Catmull-Rom through the C-alpha positions, n points per segment
@@ -189,14 +189,14 @@ const PR={th:0,k:-1,vis:false,spinning:false};
 function proteinColours(){
   const host=$('th-protein');if(!host||!PR.pts)return;
   PR.panel=toLab(rgbOf('var(--panel)',host));PR.panelCss=fromLab(PR.panel);
-  PR.grey=toLab(rgbOf('var(--rule)',host));PR.af=AF.map(([,c])=>toLab(rgbOf(c,host)));PR.cache=new Map();
+  PR.grey=toLab(rgbOf('var(--rule)',host));PR.red=toLab(rgbOf('var(--eO)',host));PR.af=AF.map(([,c])=>toLab(rgbOf(c,host)));PR.cache=new Map();
 }
 function protein(P){
   const el=$('th-protein');
   if(!el.firstChild)el.innerHTML=`<div class="pic"><canvas aria-hidden="true"></canvas></div><div class="cap">ESMFold structure, coloured by pLDDT</div>`;
   const pic=el.firstChild,cv=pic.firstChild,W=pic.clientWidth,H=pic.clientHeight;if(!W)return;
   if(!PR.pts){
-    PR.pts=catmull(P.xyz,4);PR.cls=P.pl.map(afi);PR.settle=P.settle;
+    PR.pts=catmull(P.xyz,4);PR.cls=P.pl.map(afi);PR.settle=P.settle;PR.wr=P.wr;
     PR.R=Math.max(...PR.pts.map(p=>Math.hypot(p[0],p[2])));
     const ys=PR.pts.map(p=>p[1]);PR.y0=Math.min(...ys);PR.y1=Math.max(...ys);
     PR.X=new Float32Array(PR.pts.length);PR.Y=new Float32Array(PR.pts.length);PR.Z=new Float32Array(PR.pts.length);
@@ -207,9 +207,9 @@ function protein(P){
   const pad=18;Object.assign(PR,{cv,W,H,dpr,s:Math.min((W-2*pad)/(2*PR.R),(H-2*pad)/(PR.y1-PR.y0))});
   draw();
 }
-function segColour(cls,rho,d){
-  const key=cls*10000+Math.round(rho*12)*100+Math.round(d*40);let c=PR.cache.get(key);
-  if(!c){c=fromLab(mix(mix(PR.af[cls],PR.grey,Math.round(rho*12)/12),PR.panel,0.45+0.55*Math.round(d*40)/40));PR.cache.set(key,c)}
+function segColour(m,cls,t,d){   // m 0: grey -> pLDDT colour, 1: grey -> red (another amino acid leads), 2: red -> pLDDT colour
+  const q=Math.round(t*12),dq=Math.round(d*40),key=((m*8+cls)*13+q)*41+dq;let c=PR.cache.get(key);
+  if(!c){c=fromLab(mix(mix(m===1?PR.red:PR.af[cls],m===2?PR.red:PR.grey,q/12),PR.panel,0.45+0.55*dq/40));PR.cache.set(key,c)}
   return c;
 }
 function draw(){
@@ -221,10 +221,11 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
   const w=Math.max(1.8,Math.min(3.2,s*0.85)),fade=PR.fade||1,dz=z1-z0||1;
   for(const j of seg){
-    const d=((Z[j]+Z[j+1])/2-z0)/dz,r=Math.min(PR.cls.length-1,Math.round(pts[j][3])),rho=clamp((PR.k-PR.settle[r])/fade);
+    const d=((Z[j]+Z[j+1])/2-z0)/dz,r=Math.min(PR.cls.length-1,Math.round(pts[j][3])),k=PR.k,st=PR.settle[r],wr=PR.wr?PR.wr[r]:-1;
+    let m=0,t=clamp((k-st)/fade);if(wr>=0&&k>=wr){if(k<st){m=1;t=clamp((k-wr)/fade)}else m=2}
     ctx.beginPath();ctx.moveTo(X[j],Y[j]);ctx.lineTo(X[j+1],Y[j+1]);
     ctx.lineCap='butt';ctx.lineWidth=w+2.6;ctx.strokeStyle=PR.panelCss;ctx.stroke();
-    ctx.lineCap='round';ctx.lineWidth=w*(0.7+0.45*d);ctx.strokeStyle=segColour(PR.cls[r],rho,d);ctx.stroke();
+    ctx.lineCap='round';ctx.lineWidth=w*(0.7+0.45*d);ctx.strokeStyle=segColour(m,PR.cls[r],t,d);ctx.stroke();
   }
 }
 let lastSpin=0;
@@ -235,7 +236,9 @@ function spin(now){
 function spinOn(){if(STILL||PR.spinning||!PR.vis||document.hidden)return;PR.spinning=true;lastSpin=0;run(spin)}
 document.addEventListener('visibilitychange',spinOn);
 
-// ------------------------------------------------------------------ molecule: atoms appear in settle order, bonds draw in once both ends are there
+// ------------------------------------------------------------------ molecule: atoms appear in settle order, bonds draw in once both ends are there;
+// where another token led an atom's position first, that token is drawn there in red until the atom settles.
+// The SMILES under it fills in token by token, like the text plates
 const ELC={N:'var(--eN)',O:'var(--eO)',F:'var(--eF)'};
 function atomLabel(a,deg){
   const [,,lab,chg,nH]=a;
@@ -249,7 +252,15 @@ const MO={k:Infinity};
 function molecule(Q,k=MO.k){
   MO.k=k;
   const el=$('th-qm9');
-  if(!el.firstChild)el.innerHTML=`<div class="pic"></div><div class="cap"><code>${esc(Q.smiles)}</code></div>`;
+  if(!el.firstChild){
+    el.innerHTML=`<div class="pic"></div><div class="cap"><code>${Q.tok?Q.tok.map((t,j)=>`<span class="w" data-j="${j}">${esc(t)}</span>`).join(''):esc(Q.smiles)}</code></div>`;
+    if(Q.tok){
+      const alt=new Map((Q.alt||[]).map(([j,r])=>[j,r]));
+      MO.cap=seqTokens(el.querySelector('.cap'),Q.tok.map((t,j)=>[...(alt.get(j)||[]).map(([f,w])=>[f,w,1]),[Q.tst[j],t,0]]));
+      MO.alt=new Map();(Q.alt||[]).forEach(([j,r])=>{if(Q.tpa[j]>=0)MO.alt.set(Q.tpa[j],r)});
+    }
+  }
+  if(MO.cap)MO.cap.seek(k);
   const pic=el.firstChild,W=pic.clientWidth,H=pic.clientHeight;if(!W)return;
   const deg=Q.a.map(()=>0);Q.b.forEach(([i,j])=>{deg[i]++;deg[j]++});
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const a of Q.a){x0=Math.min(x0,a[0]);x1=Math.max(x1,a[0]);y0=Math.min(y0,a[1]);y1=Math.max(y1,a[1])}
@@ -269,6 +280,12 @@ function molecule(Q,k=MO.k){
     const ln=(off,dash)=>`<line x1="${(ax+nx*off).toFixed(1)}" y1="${(ay+ny*off).toFixed(1)}" x2="${(bx+nx*off).toFixed(1)}" y2="${(by+ny*off).toFixed(1)}" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"${dash?' stroke-dasharray="3 3"':''}/>`;
     if(o===2)bonds+=ln(-g/2)+ln(g/2);else if(o===3)bonds+=ln(0)+ln(-g)+ln(g);else if(o===1.5)bonds+=ln(-g/2)+ln(g/2,true);else bonds+=ln(0);
   });
+  if(MO.alt)for(const [i,r] of MO.alt){   // a token that led this atom's position before it settled, in red
+    let n=-1;while(n+1<r.length&&r[n+1][0]<=k)n++;if(n<0)continue;
+    const op=Math.min(clamp((k-r[n][0])/F),1-clamp((k-st[i])/F));if(op<=0)continue;
+    const w=r[n][1].replace(/^\[|\]$/g,''),sm=/^</.test(w);
+    atoms+=`<text x="${X(Q.a[i][0]).toFixed(1)}" y="${Y(Q.a[i][1]).toFixed(1)}" text-anchor="middle" dominant-baseline="central" opacity="${op.toFixed(2)}" style="font:500 ${(sm?fs*0.72:fs).toFixed(1)}px Inter,'Helvetica Neue',Arial,sans-serif;fill:var(--eO)">${esc(w)}</text>`;
+  }
   Q.a.forEach((a,i)=>{
     const op=clamp((k-st[i])/F);if(op<=0)return;
     if(labs[i])atoms+=`<text x="${X(a[0]).toFixed(1)}" y="${Y(a[1]).toFixed(1)}" text-anchor="middle" dominant-baseline="central" opacity="${op.toFixed(2)}" style="font:500 ${fs.toFixed(1)}px Inter,'Helvetica Neue',Arial,sans-serif;fill:${ELC[a[5]]||'var(--ink)'}">${labs[i]}</text>`;
@@ -296,12 +313,15 @@ function text(id,X){
     if(br&&!h.endsWith('\n'))h+='\n';
   });
   el.innerHTML=`<div class="pic"><div class="txt">${h}</div></div><div class="cap">Darker words settled earlier</div>`;
-  const box=el.querySelector('.txt'),W=[...box.querySelectorAll('.w')].map(s=>({s,e:ev[+s.dataset.j],n:-2}));
+  return {end:X.T+1,dur:3400,...seqTokens(el.querySelector('.txt'),ev)};
+}
+function seqTokens(box,ev){   // the .w[data-j] spans in box; ev[j] = [[step, text, red?], ...], the last entry being the final token
+  const W=[...box.querySelectorAll('.w')].map(s=>({s,e:ev[+s.dataset.j],n:-2}));
   const show=(w,n)=>{if(w.n===n)return;w.n=n;
     if(n<0){w.s.textContent=w.e[w.e.length-1][1];w.s.className='w ph'}
     else{w.s.textContent=w.e[n][1];w.s.className=w.e[n][2]?'w tn':'w'}};
   const seek=k=>{for(const w of W){let n=-1;while(n+1<w.e.length&&w.e[n+1][0]<=k)n++;show(w,n)}};
-  return {end:X.T+1,dur:3400,seek,reset(){box.classList.add('now');seek(-1);box.offsetWidth;box.classList.remove('now')}};
+  return {seek,reset(){box.classList.add('now');seek(-1);box.offsetWidth;box.classList.remove('now')}};
 }
 
 // ------------------------------------------------------------------ players: play on first view, then again 6 s after each
@@ -331,7 +351,7 @@ function setup(){
   const tx={owt:text('owt',C.owt),lm1b:text('lm1b',C.lm1b)};
   if(STILL){PR.k=Infinity;draw();return}
   player('protein',{end:pEnd+PR.fade,dur:3600,seek:k=>{PR.k=k;if(!PR.spinning)draw()},reset(){PR.k=-1;if(!PR.spinning)draw()}});
-  player('qm9',{end:C.qm9.T+1+C.qm9.fade,dur:2800,seek:k=>molecule(C.qm9,k),reset(){molecule(C.qm9,-1)}});
+  player('qm9',{end:C.qm9.T+1+C.qm9.fade,dur:3200,seek:k=>molecule(C.qm9,k),reset(){if(MO.cap)MO.cap.reset();molecule(C.qm9,-1)}});
   for(const id of ['owt','lm1b'])if(tx[id])player(id,tx[id]);
   for(const p of Object.values(PLAY))p.reset();
   const io=new IntersectionObserver(es=>{for(const e of es){
