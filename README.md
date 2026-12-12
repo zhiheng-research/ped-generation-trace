@@ -76,9 +76,7 @@ sanitizes it.
   parses but fails sanitizing (valence, aromaticity) is still drawn, with the atoms RDKit names marked; a
   string that does not parse gets RDKit's message, and the token it points at is underlined. A strip
   gives, at every step, whether the evidence-leader string is a valid molecule, parses but fails RDKit's
-  checks, or does not parse. Under it, one thumbnail per structure the evidence leader passes through, in
-  order and labelled with the steps it spans (grey = parses but fails the checks); click one to jump to its
-  first step.
+  checks, or does not parse.
 - **One position in full**: the protein page's bar chart of the current votes (κ background lighter), vote
   counts over the steps and heat map of m, over the tokens that get model votes or m ≥ 0.02 at that
   position at some step; in the bar chart a last bar, “rest”, adds up the votes of the other ids (κ

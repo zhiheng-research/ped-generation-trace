@@ -93,12 +93,6 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .mol svg .hit{cursor:pointer}
 .molhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 #moltitle{flex:1 1 100%}   /* the title keeps its own line, so its length never moves the buttons */
-.film{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:8px}
-.film button{display:block;width:100%;padding:0;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:inherit;font:inherit;cursor:pointer}
-.film button[aria-current="true"]{border-color:var(--deep);box-shadow:0 0 0 1.5px var(--deep)}
-.film svg{display:block;width:100%;aspect-ratio:1/1}
-.film svg text{font-family:Inter,system-ui,sans-serif;font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:2.5px;dominant-baseline:central}
-.film .fl{display:block;font:12px Inter,system-ui,sans-serif;color:var(--mute);font-variant-numeric:tabular-nums;padding:0 2px 4px;text-align:center}
 .vq{position:relative;height:46px;margin-top:6px}
 .vq svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 .detail{position:relative;background:var(--panel);border-radius:8px;padding:16px 18px;grid-column:1/-1}
@@ -206,11 +200,6 @@ h2,.detail h2{font:500 22px/1.2 Newsreader,Georgia,"PingFang SC","Noto Sans CJK 
       <div class="vq" id="vqfig"><svg id="vq" role="img" aria-label="Whether the string of the current view is a valid molecule, step by step"></svg></div>
       <p class="note">The strip follows the evidence-leader string (the leading token of N wherever a position has votes, x̂₀ at the others) over the steps: at each step it is a valid molecule, parses but fails RDKit's checks, or does not parse. Hover the strip for the string, click it to jump to a step.</p>
     </section>
-    <section class="box">
-      <h2>The structures along the way</h2>
-      <div class="film" id="film"></div>
-      <p class="note" id="filmnote"></p>
-    </section>
   </div>
   <section class="detail" id="detail"></section>
 </main>
@@ -309,11 +298,6 @@ function build(d){
   ent[K+1]=ent[K];
   let nDiff=0,nReset=0;
   for(let i=0;i<L;i++){let diff=false,rr=false;for(let ff=1;ff<=K;ff++){const t=lead[ff*L+i];if(t>=0&&t!==d.x[i])diff=true;if(ev[ff*L+i]===4)rr=true}nDiff+=diff?1:0;nReset+=rr?1:0}
-  // the structures the evidence leader passes through, in order: one entry per stretch of steps that draws the same molecule
-  const film=[];
-  for(let ff=0;ff<F;ff++){const mi=d.mlead[ff],e=d.mols[mi];if(!e||!e.a)continue;
-    const last=film[film.length-1];
-    if(last&&last.i===mi)last.f1=ff;else film.push({i:mi,f0:ff,f1:ff});}
   // molecules: per entry the inverse maps (atom -> position, bond -> positions) and atom degrees
   for(const e of d.mols){
     if(!e.a)continue;
@@ -321,7 +305,7 @@ function build(d){
     e.pa.forEach((a,p)=>{if(a>=0)e.posA[a]=p});e.pb.forEach((b,p)=>{if(b>=0)e.posB[b].push(p)});
     for(const [i,j] of e.b){e.deg[i]++;e.deg[j]++}
   }
-  return {d,K,L,F,kap,mq,x0,lead,nv,tie,ev,perPos,reveals,flips,voted,resets,totV,totBg,ent,settle,nDiff,nReset,finalChg,film};
+  return {d,K,L,F,kap,mq,x0,lead,nv,tie,ev,perPos,reveals,flips,voted,resets,totV,totBg,ent,settle,nDiff,nReset,finalChg};
 }
 const pm=(k,i,v)=>P2[D.mq[(k*D.L+i)*V+v]];
 
@@ -370,7 +354,7 @@ function render(){
   if(D.kap>0)st.push(['κ background votes so far',D.totBg[f]]);
   if(D.d.meta.corrector)st.push(['Positions reset this step',D.resets[f]]);
   $('stats').innerHTML=st.map(([a,b])=>`<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('');
-  drawCursor();kCursor();drawMol();vqCursor();filmCursor();
+  drawCursor();kCursor();drawMol();vqCursor();
   if(sel>=0&&pframe)pframe();
 }
 
@@ -528,37 +512,6 @@ function molLegend(){
   if(mode==='ord'||molColor==='settle'){$('mollegend').innerHTML=`<span>colour = settle time of the token that writes the atom or bond: <span class="ramp"></span> early → late${mode==='ord'?'; grey = not settled yet':''}; grey bonds are implicit single bonds with no token of their own</span>`+sel_;return}
   $('mollegend').innerHTML=[['N','var(--eN)'],['O','var(--eO)'],['F','var(--eF)']].map(([a,c])=>`<span><b style="color:${c};font-family:Inter,sans-serif">${a}</b>&nbsp;${({N:'nitrogen',O:'oxygen',F:'fluorine'})[a]}</span>`).join('')+'<span>carbon: unlabelled corners</span>'+sel_;
 }
-
-// ---------------------------------------------------------------- the structures the leader passes through
-const bbox=a=>{let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
-  for(const p of a){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
-  return {w:x1-x0,h:y1-y0,cx:(x0+x1)/2,cy:(y0+y1)/2}};
-function thumbSVG(e){   // one structure, drawn to fill a 100 x 100 box
-  const b=bbox(e.a),s=Math.min(24,86/Math.max(b.w,b.h,0.8)),X=x=>50+(x-b.cx)*s,Y=y=>50-(y-b.cy)*s,ok=e.st==='ok';
-  const labs=e.a.map((a,i)=>atomLabel(a,e.deg[i])),fs=Math.max(7,Math.min(13,s*0.42)),trim=fs*0.6;
-  const col=ok?'var(--ink)':'var(--mute)';
-  let bonds='',atoms='';
-  e.b.forEach(([i,j,o])=>{
-    let ax=X(e.a[i][0]),ay=Y(e.a[i][1]),bx=X(e.a[j][0]),by=Y(e.a[j][1]);
-    const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
-    if(labs[i]){ax+=ux*trim;ay+=uy*trim}if(labs[j]){bx-=ux*trim;by-=uy*trim}
-    const ln=(off,dash)=>`<line x1="${(ax+nx*off).toFixed(1)}" y1="${(ay+ny*off).toFixed(1)}" x2="${(bx+nx*off).toFixed(1)}" y2="${(by+ny*off).toFixed(1)}" stroke="${col}" stroke-width="1.6" stroke-linecap="round"${dash?' stroke-dasharray="2 2"':''}/>`;
-    const g=Math.max(1.6,s*0.075);
-    bonds+=o===2?ln(-g/2)+ln(g/2):o===3?ln(0)+ln(-g)+ln(g):o===1.5?ln(-g/2)+ln(g/2,true):ln(0);
-  });
-  e.a.forEach((a,i)=>{const l=labs[i];if(l)atoms+=`<text x="${X(a[0]).toFixed(1)}" y="${Y(a[1]).toFixed(1)}" text-anchor="middle" style="font-size:${fs.toFixed(1)}px;fill:${ok?(ELC[a[5]]||'var(--ink)'):'var(--mute)'}">${l}</text>`});
-  return `<svg viewBox="0 0 100 100" aria-hidden="true">${bonds}${atoms}</svg>`;
-}
-function drawFilm(){
-  const film=D.film,box=$('film'),K=D.K,lab=f=>f===K+1?'decode':String(f);
-  if(!film.length){box.innerHTML='';$('filmnote').textContent='The evidence-leader string never parses, at any step of this run: there is no structure to draw.';return}
-  box.innerHTML=film.map(it=>{const e=D.d.mols[it.i];
-    return `<button data-f="${it.f0}" aria-current="false" title="${esc(e.s)} — ${e.st==='ok'?'a valid molecule':"parses, but RDKit rejects it"}">${thumbSVG(e)}<span class="fl">${it.f0===it.f1?lab(it.f0):lab(it.f0)+'–'+lab(it.f1)}</span></button>`}).join('');
-  $('filmnote').innerHTML=`${film.length} structure${film.length>1?'s':''}, in order: what the evidence leader draws over the steps named under each tile. Steps whose string does not parse are left out; a grey drawing parses but fails RDKit's checks. Click a tile to jump to its first step.`;
-  filmCursor();
-}
-function filmCursor(){const bs=$('film').children;if(bs.length!==D.film.length)return;   // the strip of another trace is still on screen; drawFilm is about to replace it
-  for(let n=0;n<bs.length;n++)bs[n].setAttribute('aria-current',String(frame>=D.film[n].f0&&frame<=D.film[n].f1))}
 
 // ---------------------------------------------------------------- validity strip of the evidence leader over the steps
 let vqG=null;
@@ -742,7 +695,7 @@ function defaultSel(){
 }
 function setup(){
   frame=D.F-1;stop();sel=-1;pframe=pdraw=null;
-  $('slider').max=D.F-1;texts();drawFilm();layoutSeq(true);drawKymo();drawChart();drawVQ();molResKey='';reserveMol();
+  $('slider').max=D.F-1;texts();layoutSeq(true);drawKymo();drawChart();drawVQ();molResKey='';reserveMol();
   select(defaultSel());
 }
 async function getJSON(url,label,my){
@@ -794,7 +747,6 @@ $('ksvg').addEventListener('click',e=>{const a=kAt(e);if(!a)return;stop();sel=a.
 document.addEventListener('keydown',e=>{if(!D)return;const tg=e.target.tagName;if(e.key===' '){if(tg==='BUTTON'||tg==='INPUT')return;e.preventDefault();play()}else if(tg==='INPUT')return;else if(e.key==='ArrowRight'){stop();setFrame(frame+1)}else if(e.key==='ArrowLeft'){stop();setFrame(frame-1)}});
 new ResizeObserver(()=>{if(D){drawChart();drawVQ()}}).observe($('fig'));
 new ResizeObserver(()=>{if(D){drawKymo();layoutSeq(false)}}).observe($('seq'));
-$('film').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setFrame(+b.dataset.f)});
 new ResizeObserver(()=>{if(pdraw)pdraw()}).observe($('detail'));
 new ResizeObserver(()=>{if(D){drawMol();drawVQ()}}).observe($('mol'));
 new ResizeObserver(()=>{if(D)reserveMol()}).observe($('molnote').parentNode);
